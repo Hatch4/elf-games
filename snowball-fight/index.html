@@ -158,18 +158,35 @@ function loadImg(src){
     const soundIndex = {
     throw:0,
     hit:0,
-    score:0,
     bonus:0,
     click:0,
     gameover:0
 };
     
 const sounds = {
-    throw:new Audio("audio/throw.wav"),
-    hit:new Audio("audio/hit.wav"),
-    bonus:new Audio("audio/bonus.wav"),
-    gameover:new Audio("audio/game_over.wav"),
-    click:new Audio("audio/button_click.wav")
+
+    throw: [
+        new Audio("audio/throw.wav"),
+        new Audio("audio/throw.wav")
+    ],
+
+    hit: [
+        new Audio("audio/hit.wav"),
+        new Audio("audio/hit.wav")
+    ],
+
+    bonus: [
+        new Audio("audio/bonus.wav"),
+        new Audio("audio/bonus.wav")
+    ],
+
+    gameover: [
+        new Audio("audio/game_over.wav")
+    ],
+
+    click: [
+        new Audio("audio/button_click.wav")
+    ]
 };
 
 const music = new Audio("music/christmas_loop.mp3");
@@ -373,7 +390,24 @@ function createSplat(x,y){
 }
 
 function playSound(name){
-    return;
+
+    const pool = sounds[name];
+
+    const sound =
+        pool[
+            soundIndex[name]
+        ];
+
+    sound.pause();
+
+    sound.currentTime = 0;
+
+    sound.play().catch(()=>{});
+
+    soundIndex[name] =
+        (soundIndex[name] + 1)
+        %
+        pool.length;
 }
 
 function update(){
