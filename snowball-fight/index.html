@@ -245,8 +245,9 @@ class Elf{
 
 function spawnElf(){
 
-    elves.push(new Elf());
+    if(elves.length >= 8) return;
 
+    elves.push(new Elf());
 }
 
 let spawnSpeed = 1200;
@@ -274,12 +275,14 @@ canvas.addEventListener("click",e=>{
     gravity:0.02,
     life:100
 });
-
+if(snowballs.length > 8){
+    snowballs.shift();
+}
 });
 
 function createParticles(x,y){
 
-    for(let i=0;i<10;i++){
+    for(let i=0;i<5;i++){
 
         particles.push({
 
