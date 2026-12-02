@@ -136,11 +136,6 @@ function loadImg(src){
         new Audio("audio/hit.mp3")
     ],
 
-    score: [
-        new Audio("audio/score.mp3"),
-        new Audio("audio/score.mp3")
-    ],
-
     bonus: [
         new Audio("audio/bonus.mp3"),
         new Audio("audio/bonus.mp3")
@@ -161,14 +156,6 @@ function loadImg(src){
     bonus:0,
     click:0,
     gameover:0
-};
-    
-const sounds = {
-    throw:new Audio("audio/throw.mp3"),
-    hit:new Audio("audio/hit.mp3"),
-    bonus:new Audio("audio/bonus.mp3"),
-    gameover:new Audio("audio/game_over.mp3"),
-    click:new Audio("audio/button_click.mp3")
 };
 
 const music = new Audio("music/christmas_loop.mp3");
@@ -316,7 +303,7 @@ canvas.addEventListener("click",e=>{
 
     if(gameState!=="playing") return;
 
-    //playSound("throw");
+    playSound("throw");
 
     const startX = canvas.width/2;
     const startY = canvas.height-80;
@@ -373,15 +360,18 @@ function createSplat(x,y){
 
 function playSound(name){
 
-    const pool = sounds[name];
+    const pool = soundPools[name];
+
+    if(!pool) return;
 
     const sound =
         pool[
             soundIndex[name]
         ];
 
-    sound.pause();
+    if(!sound) return;
 
+    sound.pause();
     sound.currentTime = 0;
 
     sound.play().catch(()=>{});
