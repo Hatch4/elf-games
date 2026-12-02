@@ -150,18 +150,39 @@ let splats = [];
 
 let timer;
 
+    const LANES = [
+    {
+        y: window.innerHeight * 0.20,
+        scale: 0.55,
+        points: 30
+    },
+    {
+        y: window.innerHeight * 0.35,
+        scale: 0.75,
+        points: 20
+    },
+    {
+        y: window.innerHeight * 0.50,
+        scale: 1.0,
+        points: 10
+    },
+    {
+        y: window.innerHeight * 0.65,
+        scale: 1.25,
+        points: 5
+    }
+];
+    
 class Elf{
 
    constructor(){
 
     this.gold = Math.random() < 0.10;
 
-    const lanes = getLanes();
-
     const lane =
-        lanes[
-            Math.floor(Math.random() * lanes.length)
-        ];
+    LANES[
+        Math.floor(Math.random() * LANES.length)
+    ];
 
     this.lane = lane;
 
@@ -313,9 +334,7 @@ function createSplat(x,y){
 }
 
 function playSound(name){
-
-    const s = sounds[name].cloneNode();
-    s.play();
+    return;
 }
 
 function update(){
@@ -479,38 +498,6 @@ function draw(){
     });
 }
 
-function getLanes() {
-
-    return [
-
-        {
-            y: canvas.height * 0.20,
-            scale: 0.55,
-            points: 30
-        },
-
-        {
-            y: canvas.height * 0.35,
-            scale: 0.75,
-            points: 20
-        },
-
-        {
-            y: canvas.height * 0.50,
-            scale: 1.0,
-            points: 10
-        },
-
-        {
-            y: canvas.height * 0.65,
-            scale: 1.25,
-            points: 5
-        }
-
-    ];
-
-}
-
 function gameLoop(){
 
     if(gameState==="playing"){
@@ -545,7 +532,7 @@ function startGame(){
     gameState = "playing";
 
     music.currentTime = 0;
-    music.play();
+    //music.play();
 
     clearInterval(timer);
 
@@ -569,7 +556,7 @@ function endGame(){
 
     clearInterval(timer);
 
-    music.pause();
+    //music.pause();
 
     playSound("gameover");
 
