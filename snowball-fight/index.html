@@ -351,6 +351,10 @@ function createParticles(x,y){
 
 function createSplat(x,y){
 
+    if(splats.length >= 3){
+        return;
+    }
+
     splats.push({
 
         x,
