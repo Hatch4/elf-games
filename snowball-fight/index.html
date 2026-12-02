@@ -124,10 +124,49 @@ function loadImg(src){
     return img;
 }
 
+    const soundPools = {
+
+    throw: [
+        new Audio("audio/throw.wav"),
+        new Audio("audio/throw.wav")
+    ],
+
+    hit: [
+        new Audio("audio/hit.wav"),
+        new Audio("audio/hit.wav")
+    ],
+
+    score: [
+        new Audio("audio/score.wav"),
+        new Audio("audio/score.wav")
+    ],
+
+    bonus: [
+        new Audio("audio/bonus.wav"),
+        new Audio("audio/bonus.wav")
+    ],
+
+    click: [
+        new Audio("audio/button_click.wav")
+    ],
+
+    gameover: [
+        new Audio("audio/game_over.wav")
+    ]
+};
+
+    const soundIndex = {
+    throw:0,
+    hit:0,
+    score:0,
+    bonus:0,
+    click:0,
+    gameover:0
+};
+    
 const sounds = {
     throw:new Audio("audio/throw.wav"),
     hit:new Audio("audio/hit.wav"),
-    score:new Audio("audio/score.wav"),
     bonus:new Audio("audio/bonus.wav"),
     gameover:new Audio("audio/game_over.wav"),
     click:new Audio("audio/button_click.wav")
@@ -334,7 +373,23 @@ function createSplat(x,y){
 }
 
 function playSound(name){
-    return;
+
+    const pool = soundPools[name];
+
+    if(!pool) return;
+
+    const index = soundIndex[name];
+
+    const sound = pool[index];
+
+    sound.pause();
+    sound.currentTime = 0;
+
+    sound.play().catch(()=>{});
+
+    soundIndex[name] =
+        (index + 1) %
+        pool.length;
 }
 
 function update(){
@@ -410,7 +465,6 @@ if(distance < elf.width * 0.30){
                     playSound("hit");
                 }
 
-                playSound("score");
 
                 snowballs.splice(i,1);
                 elves.splice(j,1);
