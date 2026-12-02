@@ -373,23 +373,7 @@ function createSplat(x,y){
 }
 
 function playSound(name){
-
-    const pool = soundPools[name];
-
-    if(!pool) return;
-
-    const index = soundIndex[name];
-
-    const sound = pool[index];
-
-    sound.pause();
-    sound.currentTime = 0;
-
-    sound.play().catch(()=>{});
-
-    soundIndex[name] =
-        (index + 1) %
-        pool.length;
+    return;
 }
 
 function update(){
@@ -586,7 +570,7 @@ function startGame(){
     gameState = "playing";
 
     music.currentTime = 0;
-    //music.play();
+    music.play();
 
     clearInterval(timer);
 
@@ -610,7 +594,7 @@ function endGame(){
 
     clearInterval(timer);
 
-    //music.pause();
+    music.pause();
 
     playSound("gameover");
 
