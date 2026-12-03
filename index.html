@@ -3,11 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-<title>Elf Games</title>
+<title>Elf Games — North Pole Trophy Hub</title>
 
 <style>
-
 *{
     margin:0;
     padding:0;
@@ -16,105 +14,229 @@
 
 body{
     min-height:100vh;
-    font-family:Arial,sans-serif;
-
-    background:
-        linear-gradient(
-            to bottom,
-            #4ea3ff,
-            #95d5ff
-        );
-
+    font-family:Arial, sans-serif;
+    background:linear-gradient(to bottom, #1e5799 0%, #4ea3ff 45%, #95d5ff 100%);
     color:white;
 }
 
 .container{
     max-width:1200px;
     margin:auto;
-    padding:40px 20px;
+    padding:35px 20px 60px;
 }
 
 h1{
     text-align:center;
-    font-size:4rem;
+    font-size:clamp(2.4rem, 5vw, 4rem);
     text-shadow:3px 3px 6px rgba(0,0,0,.4);
-    margin-bottom:10px;
+    margin-bottom:8px;
 }
 
 .subtitle{
     text-align:center;
-    margin-bottom:40px;
+    margin-bottom:25px;
     font-size:1.2rem;
+    text-shadow:1px 1px 3px rgba(0,0,0,.3);
+}
+
+/* Progress & Magic Meter */
+.magic-panel{
+    background:rgba(255, 255, 255, 0.18);
+    backdrop-filter:blur(8px);
+    -webkit-backdrop-filter:blur(8px);
+    border:2px solid rgba(255,255,255,0.35);
+    border-radius:20px;
+    padding:20px 25px;
+    max-width:750px;
+    margin:0 auto 35px;
+    text-align:center;
+    box-shadow:0 8px 24px rgba(0,0,0,.15);
+}
+
+.stats-row{
+    display:flex;
+    justify-content:center;
+    gap:30px;
+    font-size:1.3rem;
+    font-weight:bold;
+    margin-bottom:12px;
+    flex-wrap:wrap;
+}
+
+.progress-track{
+    width:100%;
+    height:18px;
+    background:rgba(0,0,0,0.25);
+    border-radius:999px;
+    overflow:hidden;
+    padding:3px;
+}
+
+.progress-fill{
+    height:100%;
+    width:0%;
+    background:linear-gradient(90deg, #ffd54f, #ffca28, #ff6f00);
+    border-radius:999px;
+    transition:width 0.5s ease;
+}
+
+/* Unlock Toast Banner */
+#unlockBanner{
+    display:none;
+    background:#2e7d32;
+    border:2px solid #a5d6a7;
+    color:white;
+    padding:15px 20px;
+    border-radius:16px;
+    text-align:center;
+    font-size:1.2rem;
+    font-weight:bold;
+    max-width:650px;
+    margin:0 auto 25px;
+    box-shadow:0 8px 20px rgba(0,0,0,.25);
+    animation:popIn 0.4s ease;
+}
+
+@keyframes popIn{
+    0%{ transform:scale(0.9); opacity:0; }
+    100%{ transform:scale(1); opacity:1; }
 }
 
 .games{
     display:grid;
-    grid-template-columns:
-        repeat(auto-fit,minmax(280px,1fr));
-
+    grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));
     gap:25px;
 }
 
 .card{
-
     background:white;
     color:#333;
-
     border-radius:20px;
-
-    padding:25px;
-
-    box-shadow:
-        0 10px 30px rgba(0,0,0,.2);
-
-    transition:.2s;
+    padding:24px;
+    box-shadow:0 10px 30px rgba(0,0,0,.2);
+    transition:transform .2s, box-shadow .2s;
+    display:flex;
+    flex-direction:column;
+    justify-content:space-between;
+    position:relative;
+    border:3px solid transparent;
 }
 
 .card:hover{
     transform:translateY(-5px);
 }
 
-.card h2{
+.card.unlocked{
+    border-color:#ffd54f;
+}
+
+.card.finale{
+    background:linear-gradient(135deg, #fffdf5 0%, #fff3cd 100%);
+    border-color:#ffb300;
+}
+
+.card-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:10px;
     margin-bottom:10px;
 }
 
+.token-badge{
+    font-size:0.78rem;
+    font-weight:bold;
+    padding:5px 10px;
+    border-radius:999px;
+    background:#e3f2fd;
+    color:#1565c0;
+    white-space:nowrap;
+}
+
+.card.unlocked .token-badge{
+    background:#fff8e1;
+    color:#ef6c00;
+}
+
+.card h2{
+    font-size:1.35rem;
+    margin-bottom:8px;
+}
+
 .card p{
-    margin-bottom:20px;
-    line-height:1.5;
+    margin-bottom:18px;
+    line-height:1.45;
+    color:#555;
+    font-size:0.95rem;
+}
+
+.card-stars{
+    font-size:0.95rem;
+    font-weight:bold;
+    color:#f57c00;
+    margin-bottom:12px;
 }
 
 .play{
-
     display:block;
-
     text-decoration:none;
-
     text-align:center;
-
     background:#e53935;
     color:white;
-
     padding:12px;
-
     border-radius:12px;
-
     font-weight:bold;
+    transition:background .2s;
 }
 
 .play:hover{
     background:#c62828;
 }
 
-.coming-soon{
-    opacity:.6;
+.locked-btn{
+    display:block;
+    text-align:center;
+    background:#cfd8dc;
+    color:#546e7a;
+    padding:12px;
+    border-radius:12px;
+    font-weight:bold;
+    cursor:not-allowed;
+}
+
+.card.locked{
+    opacity:0.85;
+    background:#f4f7f9;
 }
 
 .footer{
     text-align:center;
     margin-top:50px;
-    opacity:.8;
+    opacity:.9;
+    font-size:0.95rem;
 }
 
+.parent-controls{
+    margin-top:15px;
+    display:flex;
+    justify-content:center;
+    gap:12px;
+    flex-wrap:wrap;
+}
+
+.parent-btn{
+    background:rgba(0,0,0,0.25);
+    color:white;
+    border:1px solid rgba(255,255,255,0.4);
+    padding:6px 14px;
+    border-radius:8px;
+    font-size:0.8rem;
+    cursor:pointer;
+}
+
+.parent-btn:hover{
+    background:rgba(0,0,0,0.4);
+}
 </style>
 </head>
 <body>
@@ -124,66 +246,246 @@ h1{
     <h1>🎄 Elf Games 🎄</h1>
 
     <div class="subtitle">
-        Magical games from the North Pole
+        Scan your 3D Elf Trophies to unlock North Pole challenges and restore Christmas Magic!
     </div>
 
-    <div class="games">
+    <div id="unlockBanner"></div>
 
-        <div class="card">
-
-            <h2>❄ Snowball Fight</h2>
-
-            <p>
-                Stop mischievous elves by
-                throwing snowballs and
-                earning the highest score.
-            </p>
-
-            <a
-                class="play"
-                href="./snowball-fight/">
-                Play Now
-            </a>
-
+    <div class="magic-panel">
+        <div class="stats-row">
+            <span>🏆 Trophies Collected: <span id="trophyCount">0</span> / 10</span>
+            <span>⭐ Christmas Stars: <span id="starCount">0</span></span>
         </div>
-
-        <div class="card coming-soon">
-
-            <h2>🦌 Reindeer Dash</h2>
-
-            <p>
-                Coming Soon
-            </p>
-
+        <div class="progress-track">
+            <div class="progress-fill" id="magicBar"></div>
         </div>
-
-        <div class="card coming-soon">
-
-            <h2>🎁 Catch the Presents</h2>
-
-            <p>
-                Coming Soon
-            </p>
-
-        </div>
-
-        <div class="card coming-soon">
-
-            <h2>🏠 Chimney Drop</h2>
-
-            <p>
-                Coming Soon
-            </p>
-
-        </div>
-
     </div>
+
+    <div class="games" id="gamesGrid"></div>
 
     <div class="footer">
-        Elf on the Shelf NFC Game Collection
+        <div>Elf on the Shelf NFC Trophy Collection</div>
+        <div class="parent-controls">
+            <button class="parent-btn" onclick="toggleTestMode()" id="testModeBtn">Parent / Test Mode: OFF</button>
+            <button class="parent-btn" onclick="resetProgress()">Reset Trophy Progress</button>
+        </div>
     </div>
 
 </div>
+
+<script>
+const GAMES = [
+    {
+        id: "snowball-fight",
+        token: "snowflake",
+        tokenLabel: "❄️ Snowflake Trophy",
+        title: "1. Snowball Fight",
+        desc: "Stop mischievous elves by throwing snowballs and knocking presents free before time runs out.",
+        folder: "./snowball-fight/",
+        ready: true
+    },
+    {
+        id: "catch-presents",
+        token: "present",
+        tokenLabel: "🎁 Present Trophy",
+        title: "2. Catch the Presents",
+        desc: "Slide your basket to catch falling gifts from Santa's sleigh while dodging bags of coal.",
+        folder: "./catch-presents/",
+        ready: false
+    },
+    {
+        id: "reindeer-dash",
+        token: "reindeer",
+        tokenLabel: "🦌 Reindeer Trophy",
+        title: "3. Reindeer Dash",
+        desc: "Jump over snowmen, trees, and ice blocks while collecting carrots and Christmas stars.",
+        folder: "./reindeer-dash/",
+        ready: false
+    },
+    {
+        id: "gingerbread-smash",
+        token: "gingerbread",
+        tokenLabel: "🍪 Gingerbread Trophy",
+        title: "4. Gingerbread Smash",
+        desc: "Tap gingerbread cookies as they pop out of bakery ovens—watch out for burnt ones!",
+        folder: "./gingerbread-smash/",
+        ready: false
+    },
+    {
+        id: "chimney-drop",
+        token: "chimney",
+        tokenLabel: "🏠 Chimney Trophy",
+        title: "5. Santa Chimney Drop",
+        desc: "Time your drops from Santa's sleigh to land presents straight down the chimneys.",
+        folder: "./chimney-drop/",
+        ready: false
+    },
+    {
+        id: "build-snowman",
+        token: "snowman",
+        tokenLabel: "☃️ Snowman Trophy",
+        title: "6. Build a Snowman",
+        desc: "Drop and stack sliding snowman parts with pinpoint accuracy to build the tallest snowman.",
+        folder: "./build-snowman/",
+        ready: false
+    },
+    {
+        id: "target-toss",
+        token: "ornament",
+        tokenLabel: "🎯 Ornament Trophy",
+        title: "7. Elf Target Toss",
+        desc: "Aim snowballs at towers of presents built by naughty elves to trigger chain reactions.",
+        folder: "./target-toss/",
+        ready: false
+    },
+    {
+        id: "light-untangle",
+        token: "bulb",
+        tokenLabel: "💡 Christmas Bulb Trophy",
+        title: "8. Light Untangle",
+        desc: "Rotate tangled North Pole wires and bulbs to restore power before the timer expires.",
+        folder: "./light-untangle/",
+        ready: false
+    },
+    {
+        id: "sleigh-delivery",
+        token: "sleigh",
+        tokenLabel: "🛷 Sleigh Trophy",
+        title: "9. Sleigh Delivery",
+        desc: "Guide Santa's sleigh through winding snowy streets and deliver gifts to marked houses.",
+        folder: "./sleigh-delivery/",
+        ready: false
+    },
+    {
+        id: "north-pole-challenge",
+        token: "star",
+        tokenLabel: "⭐ Christmas Star Trophy",
+        title: "10. North Pole Challenge",
+        desc: "The Grand Finale! Rapid-fire mini-challenges from every game to restore Christmas Magic.",
+        folder: "./north-pole-challenge/",
+        ready: false,
+        isFinale: true
+    }
+];
+
+const STORAGE_KEY = "elfMagicProgress";
+let testMode = false;
+
+function getProgress(){
+    const defaultData = {
+        unlockedTokens: [],
+        stars: {}
+    };
+    try{
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        return saved ? { ...defaultData, ...saved } : defaultData;
+    }catch(e){
+        return defaultData;
+    }
+}
+
+function saveProgress(data){
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+
+function checkUrlToken(){
+    const params = new URLSearchParams(window.location.search);
+    const scannedToken = params.get("token");
+    if(!scannedToken) return;
+
+    const cleanToken = scannedToken.toLowerCase().trim();
+    const matchedGame = GAMES.find(g => g.token === cleanToken);
+
+    if(matchedGame){
+        const progress = getProgress();
+        if(!progress.unlockedTokens.includes(cleanToken)){
+            progress.unlockedTokens.push(cleanToken);
+            // Award 1 welcome star for discovering the NFC trophy
+            progress.stars[matchedGame.id] = Math.max(progress.stars[matchedGame.id] || 0, 1);
+            saveProgress(progress);
+        }
+
+        const banner = document.getElementById("unlockBanner");
+        banner.textContent = `✨ Magic Trophy Scanned! ${matchedGame.tokenLabel} Unlocked! ✨`;
+        banner.style.display = "block";
+
+        // Clean ?token= from URL so refreshing doesn't re-trigger
+        window.history.replaceState({}, document.title, window.location.pathname);
+    }
+}
+
+function renderHub(){
+    const progress = getProgress();
+    const grid = document.getElementById("gamesGrid");
+    grid.innerHTML = "";
+
+    // Check if first 9 tokens are collected to auto-unlock #10 finale
+    const firstNineTokens = GAMES.slice(0, 9).map(g => g.token);
+    const allNineCollected = firstNineTokens.every(t => progress.unlockedTokens.includes(t));
+    if(allNineCollected && !progress.unlockedTokens.includes("star")){
+        progress.unlockedTokens.push("star");
+        saveProgress(progress);
+    }
+
+    let totalStars = 0;
+    Object.values(progress.stars).forEach(s => totalStars += Number(s || 0));
+
+    const unlockedCount = progress.unlockedTokens.length;
+    document.getElementById("trophyCount").textContent = unlockedCount;
+    document.getElementById("starCount").textContent = totalStars;
+    document.getElementById("magicBar").style.width = `${(unlockedCount / GAMES.length) * 100}%`;
+
+    GAMES.forEach(game => {
+        const isUnlocked = testMode || progress.unlockedTokens.includes(game.token);
+        const gameStars = progress.stars[game.id] || 0;
+
+        const card = document.createElement("div");
+        card.className = `card ${isUnlocked ? "unlocked" : "locked"} ${game.isFinale ? "finale" : ""}`;
+
+        let buttonHtml = "";
+        if(!game.ready && !testMode){
+            buttonHtml = `<div class="locked-btn">🔒 Coming Soon</div>`;
+        } else if(isUnlocked){
+            buttonHtml = `<a class="play" href="${game.folder}">Play Now</a>`;
+        } else {
+            buttonHtml = `<div class="locked-btn">📱 Scan ${game.tokenLabel}</div>`;
+        }
+
+        card.innerHTML = `
+            <div>
+                <div class="card-header">
+                    <span class="token-badge">${isUnlocked ? "✅" : "🔒"} ${game.tokenLabel}</span>
+                </div>
+                <h2>${game.title}</h2>
+                <p>${game.desc}</p>
+            </div>
+            <div>
+                <div class="card-stars">⭐ Stars Earned: ${gameStars}</div>
+                ${buttonHtml}
+            </div>
+        `;
+
+        grid.appendChild(card);
+    });
+}
+
+function toggleTestMode(){
+    testMode = !testMode;
+    document.getElementById("testModeBtn").textContent = `Parent / Test Mode: ${testMode ? "ON" : "OFF"}`;
+    renderHub();
+}
+
+function resetProgress(){
+    if(confirm("Reset all scanned NFC trophies and Christmas Stars?")){
+        localStorage.removeItem(STORAGE_KEY);
+        document.getElementById("unlockBanner").style.display = "none";
+        renderHub();
+    }
+}
+
+checkUrlToken();
+renderHub();
+</script>
 
 </body>
 </html>
