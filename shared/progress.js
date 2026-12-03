@@ -1,6 +1,20 @@
 const ElfProgress = (() => {
     const STORAGE_KEY = "elfMagicProgress";
 
+    // Map each gameId to its matching trophy token
+    const GAME_TOKENS = {
+        "snowball-fight": "snowflake",
+        "catch-presents": "present",
+        "reindeer-dash": "reindeer",
+        "gingerbread-smash": "gingerbread",
+        "chimney-drop": "chimney",
+        "build-snowman": "snowman",
+        "target-toss": "ornament",
+        "light-untangle": "bulb",
+        "sleigh-delivery": "sleigh",
+        "north-pole-challenge": "star"
+    };
+
     function get() {
         const defaultData = { unlockedTokens: [], stars: {} };
         try {
@@ -45,8 +59,15 @@ const ElfProgress = (() => {
         const previousBest = data.stars[gameId] || 0;
         if (earned > previousBest) {
             data.stars[gameId] = earned;
-            save(data);
         }
+
+        // Guarantee the trophy token is marked unlocked if stars were earned
+        const token = GAME_TOKENS[gameId];
+        if (token && !data.unlockedTokens.includes(token)) {
+            data.unlockedTokens.push(token);
+        }
+
+        save(data);
         return earned;
     }
 
