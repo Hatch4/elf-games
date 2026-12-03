@@ -15,6 +15,7 @@ html,body{
 
 canvas{
     display:block;
+    touch-action:none;
 }
 
 #ui{
@@ -26,6 +27,7 @@ canvas{
     font-weight:bold;
     text-shadow:2px 2px 4px #000;
     z-index:5;
+    pointer-events:none;
 }
 
 .overlay{
@@ -124,40 +126,62 @@ function loadImg(src){
     return img;
 }
 
-    const soundPools = {
+// --- Web Audio API Engine for Safari Performance ---
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+const audioCtx = new AudioCtx();
 
-    throw: [
-        new Audio("audio/throw.mp3"),
-        new Audio("audio/throw.mp3")
-    ],
-
-    hit: [
-        new Audio("audio/hit.mp3"),
-        new Audio("audio/hit.mp3")
-    ],
-
-    bonus: [
-        new Audio("audio/bonus.mp3"),
-        new Audio("audio/bonus.mp3")
-    ],
-
-    click: [
-        new Audio("audio/button_click.mp3")
-    ],
-
-    gameover: [
-        new Audio("audio/game_over.mp3")
-    ]
+const soundFiles = {
+    throw: "audio/throw.mp3",
+    hit: "audio/hit.mp3",
+    bonus: "audio/bonus.mp3",
+    click: "audio/button_click.mp3",
+    gameover: "audio/game_over.mp3"
 };
 
-    const soundIndex = {
-    throw:0,
-    hit:0,
-    bonus:0,
-    click:0,
-    gameover:0
-};
+const soundBuffers = {};
 
+async function loadSounds(){
+    for(const [name, url] of Object.entries(soundFiles)){
+        try{
+            const response = await fetch(url);
+            const arrayBuffer = await response.arrayBuffer();
+            soundBuffers[name] = await audioCtx.decodeAudioData(arrayBuffer);
+        }catch(err){
+            console.warn(`Failed to load sound: ${name}`, err);
+        }
+    }
+}
+loadSounds();
+
+function playSound(name){
+    if(audioCtx.state === "suspended"){
+        audioCtx.resume();
+    }
+
+    const buffer = soundBuffers[name];
+    if(!buffer) return;
+
+    const source = audioCtx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(audioCtx.destination);
+    source.start(0);
+}
+
+let lastHitSound = 0;
+
+function playHitSound(name){
+    const now = Date.now();
+
+    if(now - lastHitSound < 250){
+        return;
+    }
+
+    lastHitSound = now;
+
+    playSound(name);
+}
+
+// Background Music (HTML5 Audio is fine for single continuous streams)
 const music = new Audio("music/christmas_loop.mp3");
 music.loop = true;
 music.volume = .4;
@@ -174,10 +198,8 @@ let particles = [];
 let splats = [];
 
 let timer;
-    
-let lastHitSound = 0;
 
-    const LANES = [
+const LANES = [
     {
         y: window.innerHeight * 0.20,
         scale: 0.55,
@@ -199,47 +221,47 @@ let lastHitSound = 0;
         points: 5
     }
 ];
-    
+
 class Elf{
 
-   constructor(){
+    constructor(){
 
-    this.gold = Math.random() < 0.10;
+        this.gold = Math.random() < 0.10;
 
-    const lane =
-    LANES[
-        Math.floor(Math.random() * LANES.length)
-    ];
+        const lane =
+        LANES[
+            Math.floor(Math.random() * LANES.length)
+        ];
 
-    this.lane = lane;
+        this.lane = lane;
 
-    this.width = 180 * lane.scale;
-    this.height = 180 * lane.scale;
+        this.width = 180 * lane.scale;
+        this.height = 180 * lane.scale;
 
-    const left = Math.random() > .5;
+        const left = Math.random() > .5;
 
-    this.direction = left ? 1 : -1;
+        this.direction = left ? 1 : -1;
 
-    this.x = left
-        ? -this.width
-        : canvas.width + this.width;
+        this.x = left
+            ? -this.width
+            : canvas.width + this.width;
 
-    this.y = lane.y;
+        this.y = lane.y;
 
-    this.speed = (this.gold ? 6 : 3) * lane.scale;
+        this.speed = (this.gold ? 6 : 3) * lane.scale;
 
-    if(this.direction === -1){
-        this.speed *= -1;
+        if(this.direction === -1){
+            this.speed *= -1;
+        }
+
+        this.frame = 0;
+        this.frameTimer = 0;
+
+        this.points =
+            this.gold
+                ? lane.points * 5
+                : lane.points;
     }
-
-    this.frame = 0;
-    this.frameTimer = 0;
-
-    this.points =
-        this.gold
-            ? lane.points * 5
-            : lane.points;
-}
 
     update(){
 
@@ -300,8 +322,7 @@ function spawnElf(){
 
 let spawnSpeed = 1200;
 
-
-canvas.addEventListener("click",e=>{
+canvas.addEventListener("pointerdown",e=>{
 
     if(gameState!=="playing") return;
 
@@ -316,16 +337,17 @@ canvas.addEventListener("click",e=>{
     const len = Math.hypot(dx,dy);
 
     snowballs.push({
-    x:startX,
-    y:startY,
-    vx:(dx/len)*16,
-    vy:(dy/len)*16,
-    gravity:0.02,
-    life:100
-});
-if(snowballs.length > 8){
-    snowballs.shift();
-}
+        x:startX,
+        y:startY,
+        vx:(dx/len)*16,
+        vy:(dy/len)*16,
+        gravity:0.02,
+        life:100
+    });
+
+    if(snowballs.length > 8){
+        snowballs.shift();
+    }
 });
 
 function createParticles(x,y){
@@ -364,43 +386,6 @@ function createSplat(x,y){
     });
 }
 
-function playSound(name){
-
-    const pool = soundPools[name];
-
-    if(!pool) return;
-
-    const sound =
-        pool[
-            soundIndex[name]
-        ];
-
-    if(!sound) return;
-
-    sound.pause();
-    sound.currentTime = 0;
-
-    sound.play().catch(()=>{});
-
-    soundIndex[name] =
-        (soundIndex[name] + 1)
-        %
-        pool.length;
-}
-    
-function playHitSound(name){
-
-    const now = Date.now();
-
-    if(now - lastHitSound < 250){
-        return;
-    }
-
-    lastHitSound = now;
-
-    playSound(name);
-}
-
 function update(){
 
     lastSpawn++;
@@ -419,21 +404,20 @@ function update(){
 
     for(let i=snowballs.length-1;i>=0;i--){
 
-    const ball = snowballs[i];
+        const ball = snowballs[i];
 
-    ball.vy += ball.gravity;
+        ball.vy += ball.gravity;
 
-    ball.x += ball.vx;
-    ball.y += ball.vy;
+        ball.x += ball.vx;
+        ball.y += ball.vy;
 
-    ball.life--;
+        ball.life--;
 
-    if(ball.life <= 0){
+        if(ball.life <= 0){
 
-        snowballs.splice(i,1);
+            snowballs.splice(i,1);
+        }
     }
-
-}
 
     elves.forEach(elf=>elf.update());
 
@@ -444,19 +428,19 @@ function update(){
             const ball = snowballs[i];
             const elf = elves[j];
 
-const centerX =
-    elf.x + elf.width/2;
+            const centerX =
+                elf.x + elf.width/2;
 
-const centerY =
-    elf.y + elf.height/2;
+            const centerY =
+                elf.y + elf.height/2;
 
-const distance =
-    Math.hypot(
-        ball.x-centerX,
-        ball.y-centerY
-    );
+            const distance =
+                Math.hypot(
+                    ball.x-centerX,
+                    ball.y-centerY
+                );
 
-if(distance < elf.width * 0.30){
+            if(distance < elf.width * 0.30){
 
                 score += elf.points;
 
@@ -467,13 +451,12 @@ if(distance < elf.width * 0.30){
 
                 if(elf.gold){
 
-    playHitSound("bonus");
+                    playHitSound("bonus");
 
-}else{
+                }else{
 
-    playHitSound("hit");
-}
-
+                    playHitSound("hit");
+                }
 
                 snowballs.splice(i,1);
                 elves.splice(j,1);
@@ -576,6 +559,10 @@ requestAnimationFrame(gameLoop);
 
 function startGame(){
 
+    if(audioCtx.state === "suspended"){
+        audioCtx.resume();
+    }
+
     playSound("click");
 
     score = 0;
@@ -595,7 +582,7 @@ function startGame(){
     gameState = "playing";
 
     music.currentTime = 0;
-    music.play();
+    music.play().catch(()=>{});
 
     clearInterval(timer);
 
