@@ -495,8 +495,7 @@ function startGame(){
 
     gameState = "playing";
 
-    music.currentTime = 0;
-    music.play().catch(() => {});
+    startMusic();
 
     clearInterval(timer);
     timer = setInterval(() => {
@@ -513,7 +512,7 @@ function endGame(){
     gameState = "over";
     clearInterval(timer);
 
-    music.pause();
+    stopMusic();
     playSound("gameover");
 
     let high = Number(localStorage.getItem("presentsHigh") || 0);
