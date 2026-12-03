@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Catch the Presents</title>
+
+<style>
+html,body{
+    margin:0;
+    overflow:hidden;
+    font-family:Arial, sans-serif;
+    background:#0b1d3a;
+}
+
+canvas{
+    display:block;
+    touch-action:none;
+}
+
+#ui{
+    position:absolute;
+    top:15px;
+    left:15px;
+    color:white;
+    font-size:28px;
+    font-weight:bold;
+    text-shadow:2px 2px 4px #000;
+    z-index:5;
+    pointer-events:none;
+}
+
+.overlay{
+    position:absolute;
+    inset:0;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+    background:rgba(0,0,0,.65);
+    color:white;
+    z-index:10;
+    text-align:center;
+    padding:20px;
+}
+
+.overlay p{
+    font-size:20px;
+    max-width:420px;
+    line-height:1.4;
+    margin-top:10px;
+}
+
+button{
+    padding:15px 35px;
+    font-size:24px;
+    margin-top:20px;
+    cursor:pointer;
+    border:none;
+    border-radius:12px;
+    background:#e53935;
+    color:white;
+    font-weight:bold;
+}
+
+button:hover{
+    background:#c62828;
+}
+</style>
+</head>
+<body>
+
+<div id="ui">
+    Score: <span id="score">0</span><br>
+    Time: <span id="time">30</span>
+</div>
+
+<div id="menu" class="overlay">
+    <h1>🎁 Catch the Presents 🎁</h1>
+    <p>Slide your basket left and right to catch falling gifts. Watch out for bags of coal!</p>
+    <button onclick="startGame()">Play</button>
+</div>
+
+<div id="gameOver" class="overlay" style="display:none;">
+    <h1>Time's Up!</h1>
+    <h2 id="finalScore"></h2>
+    <h2 id="highScore"></h2>
+    <h2 id="starsEarned"></h2>
+    <button onclick="startGame()">Play Again</button>
+    <a href="../" style="margin-top:15px; color:#ffd54f; font-size:20px; font-weight:bold; text-decoration:none;">⬅ Back to Trophy Hub</a>
+</div>
+
+<canvas id="game"></canvas>
+
+<script src="../shared/progress.js"></script>
+<script>
+ElfProgress.init("catch-presents", "present");
+
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+window.addEventListener("resize", () => {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    basket.y = canvas.height - basket.height - 25;
+});
+
+const scoreDisplay = document.getElementById("score");
+const timeDisplay = document.getElementById("time");
+
+// --- Images (with clean fallback rendering if images aren't added yet) ---
+function loadImg(src){
+    const img = new Image();
+    img.src = src;
+    return img;
+}
+
+const bg = loadImg("images/sleigh_bg.jpg");
+const basketImg = loadImg("images/basket.png");
+const presentImgs = [
+    loadImg("images/present_1.png"),
+    loadImg("images/present_2.png")
+];
+const goldenPresentImg = loadImg("images/golden_present.png");
+const coalImg = loadImg("images/coal.png");
+
+function imgReady(img){
+    return img && img.complete && img.naturalWidth > 0;
+}
+
+// --- Web Audio API Engine for Safari Performance ---
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+const audioCtx = new AudioCtx();
+
+const soundFiles = {
+    catch: "audio/catch.mp3",
+    bonus: "audio/bonus.mp3",
+    coal: "audio/coal.mp3",
+    click: "audio/click.mp3",
+    gameover: "audio/game_over.mp3"
+};
+
+const soundBuffers = {};
+
+async function loadSounds(){
+    for(const [name, url] of Object.entries(soundFiles)){
+        try{
+            const response = await fetch(url);
+            if(!response.ok) continue;
+            const arrayBuffer = await response.arrayBuffer();
+            soundBuffers[name] = await audioCtx.decodeAudioData(arrayBuffer);
+        }catch(err){
+            console.warn(`Sound not loaded (will skip): ${name}`);
+        }
+    }
+}
+loadSounds();
+
+function playSound(name){
+    if(audioCtx.state === "suspended"){
+        audioCtx.resume();
+    }
+
+    const buffer = soundBuffers[name];
+    if(!buffer) return;
+
+    const source = audioCtx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(audioCtx.destination);
+    source.start(0);
+}
+
+// Background Music
+const music = new Audio("../snowball-fight/music/christmas_loop.mp3");
+music.loop = true;
+music.volume = 0.4;
+
+// --- Game State ---
+let gameState = "menu";
+let score = 0;
+let timeRemaining = 30;
+let timer;
+
+let items = [];
+let popups = [];
+let spawnCounter = 0;
+let shakeTimer = 0;
+
+// Player Basket
+const basket = {
+    width: 130,
+    height: 85,
+    x: canvas.width / 2 - 65,
+    y: canvas.height - 110,
+    targetX: canvas.width / 2 - 65
+};
+
+// --- Touch / Mouse Drag Controls ---
+let isDragging = false;
+
+function moveBasketTo(clientX){
+    basket.targetX = clientX - basket.width / 2;
+    basket.targetX = Math.max(0, Math.min(canvas.width - basket.width, basket.targetX));
+}
+
+canvas.addEventListener("pointerdown", e => {
+    if(gameState !== "playing") return;
+    isDragging = true;
+    moveBasketTo(e.clientX);
+});
+
+canvas.addEventListener("pointermove", e => {
+    if(gameState !== "playing") return;
+    if(isDragging || e.pointerType === "mouse"){
+        moveBasketTo(e.clientX);
+    }
+});
+
+window.addEventListener("pointerup", () => {
+    isDragging = false;
+});
+
+// --- Falling Items ---
+function spawnItem(){
+    const roll = Math.random();
+    let type = "present";
+    let points = 10;
+    let img = presentImgs[Math.floor(Math.random() * presentImgs.length)];
+    let size = 64;
+
+    if(roll < 0.22){
+        // 22% chance of coal
+        type = "coal";
+        points = -25;
+        img = coalImg;
+        size = 62;
+    } else if(roll < 0.34){
+        // 12% chance of golden present
+        type = "golden";
+        points = 50;
+        img = goldenPresentImg;
+        size = 70;
+    } else if(roll > 0.68){
+        points = 15;
+    }
+
+    // Speed ramps up gently as timer counts down
+    const difficultyBoost = (30 - timeRemaining) * 0.14;
+    const baseSpeed = type === "golden" ? 6.5 : 4.2;
+
+    items.push({
+        type,
+        points,
+        img,
+        size,
+        x: Math.random() * (canvas.width - size),
+        y: -size,
+        vy: baseSpeed + Math.random() * 2 + difficultyBoost,
+        angle: (Math.random() - 0.5) * 0.4,
+        spin: (Math.random() - 0.5) * 0.04
+    });
+}
+
+function addPopup(x, y, text, color){
+    popups.push({
+        x,
+        y,
+        text,
+        color,
+        life: 45
+    });
+}
+
+function update(){
+    // Smooth basket movement toward finger/cursor
+    basket.x += (basket.targetX - basket.x) * 0.35;
+
+    if(shakeTimer > 0) shakeTimer--;
+
+    // Spawn pacing
+    spawnCounter++;
+    const spawnRate = Math.max(18, 42 - (30 - timeRemaining) * 0.7);
+    if(spawnCounter >= spawnRate){
+        spawnItem();
+        spawnCounter = 0;
+    }
+
+    // Update falling items & check basket collisions
+    for(let i = items.length - 1; i >= 0; i--){
+        const item = items[i];
+        item.y += item.vy;
+        item.angle += item.spin;
+
+        const itemCenterX = item.x + item.size / 2;
+        const itemBottom = item.y + item.size * 0.85;
+
+        // Check catch inside top opening of basket
+        const hitX = itemCenterX > basket.x + 10 && itemCenterX < basket.x + basket.width - 10;
+        const hitY = itemBottom >= basket.y + 10 && item.y < basket.y + basket.height * 0.65;
+
+        if(hitX && hitY){
+            score = Math.max(0, score + item.points);
+            scoreDisplay.textContent = score;
+
+            if(item.type === "coal"){
+                playSound("coal");
+                shakeTimer = 14;
+                addPopup(itemCenterX, basket.y - 10, "-25!", "#ff5252");
+            } else if(item.type === "golden"){
+                playSound("bonus");
+                addPopup(itemCenterX, basket.y - 10, "+50!", "#ffd740");
+            } else {
+                playSound("catch");
+                addPopup(itemCenterX, basket.y - 10, `+${item.points}`, "#69f0ae");
+            }
+
+            items.splice(i, 1);
+            continue;
+        }
+
+        // Remove if fallen off bottom
+        if(item.y > canvas.height + 50){
+            items.splice(i, 1);
+        }
+    }
+
+    // Update floating score popups
+    for(let i = popups.length - 1; i >= 0; i--){
+        popups[i].y -= 1.5;
+        popups[i].life--;
+        if(popups[i].life <= 0){
+            popups.splice(i, 1);
+        }
+    }
+}
+
+function drawFallbackItem(item){
+    ctx.save();
+    ctx.translate(item.x + item.size / 2, item.y + item.size / 2);
+    ctx.rotate(item.angle);
+    const half = item.size / 2;
+
+    if(item.type === "coal"){
+        ctx.fillStyle = "#263238";
+        ctx.beginPath();
+        ctx.arc(0, 0, half * 0.85, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#546e7a";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+    } else {
+        ctx.fillStyle = item.type === "golden" ? "#ffd54f" : "#e53935";
+        ctx.fillRect(-half, -half, item.size, item.size);
+        ctx.fillStyle = item.type === "golden" ? "#ffffff" : "#43a047";
+        ctx.fillRect(-6, -half, 12, item.size);
+        ctx.fillRect(-half, -6, item.size, 12);
+    }
+    ctx.restore();
+}
+
+function draw(){
+    ctx.save();
+
+    if(shakeTimer > 0){
+        const dx = (Math.random() - 0.5) * 14;
+        const dy = (Math.random() - 0.5) * 14;
+        ctx.translate(dx, dy);
+    }
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Background
+    if(imgReady(bg)){
+        ctx.drawImage(bg, 0, 0, canvas.width, canvas.height);
+    } else {
+        const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+        grad.addColorStop(0, "#0d254c");
+        grad.addColorStop(1, "#2a6fdb");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+
+    // Falling Items
+    items.forEach(item => {
+        if(imgReady(item.img)){
+            ctx.save();
+            ctx.translate(item.x + item.size / 2, item.y + item.size / 2);
+            ctx.rotate(item.angle);
+            ctx.drawImage(item.img, -item.size / 2, -item.size / 2, item.size, item.size);
+            ctx.restore();
+        } else {
+            drawFallbackItem(item);
+        }
+    });
+
+    // Player Basket
+    if(imgReady(basketImg)){
+        ctx.drawImage(basketImg, basket.x, basket.y, basket.width, basket.height);
+    } else {
+        ctx.fillStyle = "#8d6e63";
+        ctx.beginPath();
+        ctx.roundRect(basket.x, basket.y, basket.width, basket.height, [8, 8, 28, 28]);
+        ctx.fill();
+        ctx.fillStyle = "#d32f2f";
+        ctx.fillRect(basket.x - 5, basket.y, basket.width + 10, 16);
+    }
+
+    // Floating Score Popups
+    popups.forEach(p => {
+        ctx.globalAlpha = Math.min(1, p.life / 20);
+        ctx.font = "bold 26px Arial";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#000";
+        ctx.fillText(p.text, p.x + 2, p.y + 2);
+        ctx.fillStyle = p.color;
+        ctx.fillText(p.text, p.x, p.y);
+        ctx.globalAlpha = 1;
+    });
+
+    ctx.restore();
+}
+
+function gameLoop(){
+    if(gameState === "playing"){
+        update();
+    }
+    draw();
+    requestAnimationFrame(gameLoop);
+}
+
+requestAnimationFrame(gameLoop);
+
+function startGame(){
+    if(audioCtx.state === "suspended"){
+        audioCtx.resume();
+    }
+
+    playSound("click");
+
+    score = 0;
+    timeRemaining = 30;
+    items = [];
+    popups = [];
+    spawnCounter = 0;
+    shakeTimer = 0;
+
+    basket.y = canvas.height - basket.height - 25;
+    basket.x = canvas.width / 2 - basket.width / 2;
+    basket.targetX = basket.x;
+
+    scoreDisplay.textContent = "0";
+    timeDisplay.textContent = "30";
+
+    document.getElementById("menu").style.display = "none";
+    document.getElementById("gameOver").style.display = "none";
+
+    gameState = "playing";
+
+    music.currentTime = 0;
+    music.play().catch(() => {});
+
+    clearInterval(timer);
+    timer = setInterval(() => {
+        timeRemaining--;
+        timeDisplay.textContent = timeRemaining;
+
+        if(timeRemaining <= 0){
+            endGame();
+        }
+    }, 1000);
+}
+
+function endGame(){
+    gameState = "over";
+    clearInterval(timer);
+
+    music.pause();
+    playSound("gameover");
+
+    let high = Number(localStorage.getItem("presentsHigh") || 0);
+    if(score > high){
+        high = score;
+        localStorage.setItem("presentsHigh", score);
+    }
+
+    const stars = ElfProgress.awardStars("catch-presents", score, [150, 300, 450]);
+
+    document.getElementById("finalScore").textContent = "Score: " + score;
+    document.getElementById("highScore").textContent = "High Score: " + high;
+    document.getElementById("starsEarned").textContent = "⭐".repeat(stars) + ` (${stars}/3 Stars)`;
+    document.getElementById("gameOver").style.display = "flex";
+}
+</script>
+</body>
+</html>
