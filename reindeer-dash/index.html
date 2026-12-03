@@ -339,20 +339,26 @@ const DIFFICULTIES = {
     easy: {
         scrollSpeed: 5.5,
         speedRamp: 0.06,
-        minSpawnGap: 1.45,
-        maxSpawnGap: 2.15
+        minSpawnGap: 1.50,
+        maxSpawnGap: 2.20,
+        doubleObstacleChance: 0.0,   // Single obstacles only on Easy
+        highCollectibleChance: 0.25  // Occasional double-jump star
     },
     medium: {
         scrollSpeed: 7.2,
         speedRamp: 0.09,
-        minSpawnGap: 1.15,
-        maxSpawnGap: 1.75
+        minSpawnGap: 1.25,
+        maxSpawnGap: 1.85,
+        doubleObstacleChance: 0.35,  // 35% chance of double obstacles
+        highCollectibleChance: 0.55  // Frequent double-jump stars
     },
     hard: {
         scrollSpeed: 9.0,
         speedRamp: 0.12,
-        minSpawnGap: 0.90,
-        maxSpawnGap: 1.40
+        minSpawnGap: 1.05,
+        maxSpawnGap: 1.55,
+        doubleObstacleChance: 0.60,  // 60% chance of double obstacles
+        highCollectibleChance: 0.75  // Lots of double-jump stars
     }
 };
 
@@ -428,48 +434,108 @@ window.addEventListener("keydown", e => {
     }
 });
 
-// --- Spawning Obstacles & Collectibles ---
+// --- Spawning Obstacles & Varied Collectibles ---
 function spawnWave(){
+    const settings = DIFFICULTIES[currentDifficulty];
     const types = [
         { kind: "snowman", img: snowmanImg, w: 68, h: 78 },
         { kind: "tree",    img: treeImg,    w: 72, h: 86 },
         { kind: "ice",     img: iceImg,     w: 74, h: 52 }
     ];
 
-    const chosen = types[Math.floor(Math.random() * types.length)];
     const spawnX = canvas.width + 60;
+    const first = types[Math.floor(Math.random() * types.length)];
 
     obstacles.push({
-        kind: chosen.kind,
-        img: chosen.img,
+        kind: first.kind,
+        img: first.img,
         x: spawnX,
-        y: groundY - chosen.h,
-        width: chosen.w,
-        height: chosen.h,
+        y: groundY - first.h,
+        width: first.w,
+        height: first.h,
         hit: false
     });
 
-    // Spawn a carrot arc above the obstacle or a star after it
-    if(Math.random() < 0.75){
-        collectibles.push({
-            type: "carrot",
-            points: 15,
-            img: carrotImg,
-            x: spawnX + chosen.w / 2 - 22,
-            y: groundY - chosen.h - 75,
-            size: 44,
-            bobOffset: Math.random() * Math.PI * 2
+    let waveEndX = spawnX + first.w;
+
+    // Double obstacles on Medium & Hard (placed close enough to clear with a double-jump)
+    const isDouble = Math.random() < settings.doubleObstacleChance;
+    if(isDouble){
+        const second = types[Math.floor(Math.random() * types.length)];
+        const gapBetween = 32; // Tight gap so a single double-jump clears both cleanly
+        const secondX = waveEndX + gapBetween;
+
+        obstacles.push({
+            kind: second.kind,
+            img: second.img,
+            x: secondX,
+            y: groundY - second.h,
+            width: second.w,
+            height: second.h,
+            hit: false
         });
+
+        waveEndX = secondX + second.w;
     }
 
-    if(Math.random() < 0.35){
+    // --- Varied Collectible Patterns (Not just stacked on obstacles!) ---
+    const patternRoll = Math.random();
+
+    if(patternRoll < settings.highCollectibleChance){
+        // PATTERN A: High Double-Jump Star (230px above ground — requires 2nd jump!)
+        const starX = isDouble
+            ? spawnX + (waveEndX - spawnX) / 2 - 23   // Centered high above the double obstacle
+            : spawnX + first.w + 95;                  // High in the open sky after a single obstacle
+
         collectibles.push({
             type: "star",
             points: 50,
             img: starImg,
-            x: spawnX + chosen.w + 110,
-            y: groundY - 145,
+            x: starX,
+            y: groundY - 230,
             size: 46,
+            bobOffset: Math.random() * Math.PI * 2
+        });
+
+        // On Medium/Hard, occasionally add a lower carrot stepping-stone leading up to the high star
+        if(!isDouble && Math.random() < 0.5){
+            collectibles.push({
+                type: "carrot",
+                points: 15,
+                img: carrotImg,
+                x: spawnX + first.w / 2 - 22,
+                y: groundY - first.h - 65,
+                size: 44,
+                bobOffset: Math.random() * Math.PI * 2
+            });
+        }
+
+    } else if(patternRoll < settings.highCollectibleChance + 0.45){
+        // PATTERN B: Ground-Level Carrot Trail in the open space AFTER the obstacle (no jump needed!)
+        const trailCount = 2 + Math.floor(Math.random() * 2); // 2 or 3 carrots
+        const startTrailX = waveEndX + 110;
+
+        for(let c = 0; c < trailCount; c++){
+            collectibles.push({
+                type: "carrot",
+                points: 15,
+                img: carrotImg,
+                x: startTrailX + c * 62,
+                y: groundY - 56,
+                size: 44,
+                bobOffset: c * 0.6
+            });
+        }
+
+    } else {
+        // PATTERN C: Classic single-jump carrot above the obstacle
+        collectibles.push({
+            type: "carrot",
+            points: 15,
+            img: carrotImg,
+            x: spawnX + (waveEndX - spawnX) / 2 - 22,
+            y: groundY - first.h - 70,
+            size: 44,
             bobOffset: Math.random() * Math.PI * 2
         });
     }
