@@ -51,19 +51,49 @@ canvas{
     margin-top:10px;
 }
 
+.difficulty-buttons{
+    display:flex;
+    gap:15px;
+    margin-top:25px;
+    flex-wrap:wrap;
+    justify-content:center;
+}
+
 button{
-    padding:15px 35px;
-    font-size:24px;
-    margin-top:20px;
+    padding:15px 30px;
+    font-size:22px;
     cursor:pointer;
     border:none;
     border-radius:12px;
     background:#e53935;
     color:white;
     font-weight:bold;
+    box-shadow:0 4px 12px rgba(0,0,0,0.3);
+    transition:transform 0.1s;
 }
 
-button:hover{
+button:active{
+    transform:scale(0.96);
+}
+
+.btn-easy{
+    background:#43a047;
+}
+.btn-easy:hover{
+    background:#2e7d32;
+}
+
+.btn-medium{
+    background:#fb8c00;
+}
+.btn-medium:hover{
+    background:#ef6c00;
+}
+
+.btn-hard{
+    background:#e53935;
+}
+.btn-hard:hover{
     background:#c62828;
 }
 </style>
@@ -78,7 +108,11 @@ button:hover{
 <div id="menu" class="overlay">
     <h1>🎁 Catch the Presents 🎁</h1>
     <p>Slide your basket left and right to catch falling gifts. Watch out for bags of coal!</p>
-    <button onclick="startGame()">Play</button>
+    <div class="difficulty-buttons">
+        <button class="btn-easy" onclick="startGame('easy')">Easy</button>
+        <button class="btn-medium" onclick="startGame('medium')">Medium</button>
+        <button class="btn-hard" onclick="startGame('hard')">Hard</button>
+    </div>
 </div>
 
 <div id="gameOver" class="overlay" style="display:none;">
@@ -86,8 +120,12 @@ button:hover{
     <h2 id="finalScore"></h2>
     <h2 id="highScore"></h2>
     <h2 id="starsEarned"></h2>
-    <button onclick="startGame()">Play Again</button>
-    <a href="../" style="margin-top:15px; color:#ffd54f; font-size:20px; font-weight:bold; text-decoration:none;">⬅ Back to Trophy Hub</a>
+    <div class="difficulty-buttons">
+        <button class="btn-easy" onclick="startGame('easy')">Easy</button>
+        <button class="btn-medium" onclick="startGame('medium')">Medium</button>
+        <button class="btn-hard" onclick="startGame('hard')">Hard</button>
+    </div>
+    <a href="../" style="margin-top:20px; color:#ffd54f; font-size:20px; font-weight:bold; text-decoration:none;">⬅ Back to Trophy Hub</a>
 </div>
 
 <canvas id="game"></canvas>
@@ -111,7 +149,7 @@ window.addEventListener("resize", () => {
 const scoreDisplay = document.getElementById("score");
 const timeDisplay = document.getElementById("time");
 
-// --- Images (with clean fallback rendering if images aren't added yet) ---
+// --- Images ---
 function loadImg(src){
     const img = new Image();
     img.src = src;
@@ -131,7 +169,7 @@ function imgReady(img){
     return img && img.complete && img.naturalWidth > 0;
 }
 
-// --- Web Audio API Engine for Safari Performance ---
+// --- Web Audio API Engine ---
 const AudioCtx = window.AudioContext || window.webkitAudioContext;
 const audioCtx = new AudioCtx();
 
@@ -209,6 +247,30 @@ function stopMusic(){
     }
 }
 
+// --- Difficulty Settings (speeds in pixels per 60fps frame) ---
+const DIFFICULTIES = {
+    easy: {
+        baseSpeed: 2.6,
+        speedRamp: 0.04,
+        spawnInterval: 0.85, // seconds between spawns
+        coalChance: 0.15
+    },
+    medium: {
+        baseSpeed: 3.8,
+        speedRamp: 0.06,
+        spawnInterval: 0.65,
+        coalChance: 0.22
+    },
+    hard: {
+        baseSpeed: 5.0,
+        speedRamp: 0.08,
+        spawnInterval: 0.48,
+        coalChance: 0.28
+    }
+};
+
+let currentDifficulty = "easy";
+
 // --- Game State ---
 let gameState = "menu";
 let score = 0;
@@ -217,8 +279,9 @@ let timer;
 
 let items = [];
 let popups = [];
-let spawnCounter = 0;
+let spawnTimer = 0;
 let shakeTimer = 0;
+let lastFrameTime = performance.now();
 
 // Player Basket
 const basket = {
@@ -256,20 +319,19 @@ window.addEventListener("pointerup", () => {
 
 // --- Falling Items ---
 function spawnItem(){
+    const settings = DIFFICULTIES[currentDifficulty];
     const roll = Math.random();
     let type = "present";
     let points = 10;
     let img = presentImgs[Math.floor(Math.random() * presentImgs.length)];
     let size = 64;
 
-    if(roll < 0.22){
-        // 22% chance of coal
+    if(roll < settings.coalChance){
         type = "coal";
         points = -25;
         img = coalImg;
         size = 62;
-    } else if(roll < 0.34){
-        // 12% chance of golden present
+    } else if(roll < settings.coalChance + 0.12){
         type = "golden";
         points = 50;
         img = goldenPresentImg;
@@ -278,9 +340,9 @@ function spawnItem(){
         points = 15;
     }
 
-    // Speed ramps up gently as timer counts down
-    const difficultyBoost = (30 - timeRemaining) * 0.14;
-    const baseSpeed = type === "golden" ? 6.5 : 4.2;
+    const elapsed = 30 - timeRemaining;
+    const difficultyBoost = elapsed * settings.speedRamp;
+    const speed = (type === "golden" ? settings.baseSpeed * 1.25 : settings.baseSpeed) + Math.random() * 1.2 + difficultyBoost;
 
     items.push({
         type,
@@ -289,7 +351,7 @@ function spawnItem(){
         size,
         x: Math.random() * (canvas.width - size),
         y: -size,
-        vy: baseSpeed + Math.random() * 2 + difficultyBoost,
+        vy: speed,
         angle: (Math.random() - 0.5) * 0.4,
         spin: (Math.random() - 0.5) * 0.04
     });
@@ -305,30 +367,32 @@ function addPopup(x, y, text, color){
     });
 }
 
-function update(){
-    // Smooth basket movement toward finger/cursor
-    basket.x += (basket.targetX - basket.x) * 0.35;
+// dt = 1.0 at 60fps, 0.5 at 120fps (keeps speed identical whether touching screen or not!)
+function update(dt, deltaSeconds){
+    const settings = DIFFICULTIES[currentDifficulty];
 
-    if(shakeTimer > 0) shakeTimer--;
+    // Smooth basket movement
+    basket.x += (basket.targetX - basket.x) * Math.min(1, 0.35 * dt);
 
-    // Spawn pacing
-    spawnCounter++;
-    const spawnRate = Math.max(18, 42 - (30 - timeRemaining) * 0.7);
-    if(spawnCounter >= spawnRate){
+    if(shakeTimer > 0) shakeTimer -= dt;
+
+    // Time-based spawning
+    spawnTimer += deltaSeconds;
+    const currentInterval = Math.max(0.32, settings.spawnInterval - (30 - timeRemaining) * 0.006);
+    if(spawnTimer >= currentInterval){
         spawnItem();
-        spawnCounter = 0;
+        spawnTimer = 0;
     }
 
     // Update falling items & check basket collisions
     for(let i = items.length - 1; i >= 0; i--){
         const item = items[i];
-        item.y += item.vy;
-        item.angle += item.spin;
+        item.y += item.vy * dt;
+        item.angle += item.spin * dt;
 
         const itemCenterX = item.x + item.size / 2;
         const itemBottom = item.y + item.size * 0.85;
 
-        // Check catch inside top opening of basket
         const hitX = itemCenterX > basket.x + 10 && itemCenterX < basket.x + basket.width - 10;
         const hitY = itemBottom >= basket.y + 10 && item.y < basket.y + basket.height * 0.65;
 
@@ -352,7 +416,6 @@ function update(){
             continue;
         }
 
-        // Remove if fallen off bottom
         if(item.y > canvas.height + 50){
             items.splice(i, 1);
         }
@@ -360,8 +423,8 @@ function update(){
 
     // Update floating score popups
     for(let i = popups.length - 1; i >= 0; i--){
-        popups[i].y -= 1.5;
-        popups[i].life--;
+        popups[i].y -= 1.5 * dt;
+        popups[i].life -= dt;
         if(popups[i].life <= 0){
             popups.splice(i, 1);
         }
@@ -403,14 +466,9 @@ function draw(){
 
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    // Background (proportional cover so it fills any phone/iPad screen cleanly)
+    // Background (fits full image cleanly)
     if(imgReady(bg)){
-        const scale = Math.max(canvas.width / bg.naturalWidth, canvas.height / bg.naturalHeight);
-        const drawW = bg.naturalWidth * scale;
-        const drawH = bg.naturalHeight * scale;
-        const offsetX = (canvas.width - drawW) / 2;
-        const offsetY = (canvas.height - drawH) / 2;
-        ctx.drawImage(bg, offsetX, offsetY, drawW, drawH);
+        ctx.drawImage(bg, 0, 0, canvas.width, canvas.height);
     } else {
         const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
         grad.addColorStop(0, "#0d254c");
@@ -446,7 +504,7 @@ function draw(){
 
     // Floating Score Popups
     popups.forEach(p => {
-        ctx.globalAlpha = Math.min(1, p.life / 20);
+        ctx.globalAlpha = Math.max(0, Math.min(1, p.life / 20));
         ctx.font = "bold 26px Arial";
         ctx.textAlign = "center";
         ctx.fillStyle = "#000";
@@ -459,9 +517,13 @@ function draw(){
     ctx.restore();
 }
 
-function gameLoop(){
+function gameLoop(now){
+    const deltaSeconds = Math.min(0.1, (now - lastFrameTime) / 1000);
+    lastFrameTime = now;
+    const dt = deltaSeconds * 60; // Normalized to 60fps baseline
+
     if(gameState === "playing"){
-        update();
+        update(dt, deltaSeconds);
     }
     draw();
     requestAnimationFrame(gameLoop);
@@ -469,7 +531,9 @@ function gameLoop(){
 
 requestAnimationFrame(gameLoop);
 
-function startGame(){
+function startGame(difficulty = "easy"){
+    currentDifficulty = difficulty;
+
     if(audioCtx.state === "suspended"){
         audioCtx.resume();
     }
@@ -480,8 +544,9 @@ function startGame(){
     timeRemaining = 30;
     items = [];
     popups = [];
-    spawnCounter = 0;
+    spawnTimer = 0;
     shakeTimer = 0;
+    lastFrameTime = performance.now();
 
     basket.y = canvas.height - basket.height - 25;
     basket.x = canvas.width / 2 - basket.width / 2;
