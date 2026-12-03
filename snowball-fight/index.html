@@ -66,12 +66,16 @@ button{
     <h1>Time's Up!</h1>
     <h2 id="finalScore"></h2>
     <h2 id="highScore"></h2>
+    <h2 id="starsEarned"></h2>
     <button onclick="startGame()">Play Again</button>
+    <a href="../" style="margin-top:15px; color:#ffd54f; font-size:20px; font-weight:bold; text-decoration:none;">⬅ Back to Trophy Hub</a>
 </div>
 
 <canvas id="game"></canvas>
 
+<script src="../shared/progress.js"></script>
 <script>
+ElfProgress.init("snowball-fight", "snowflake");
 
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
@@ -593,7 +597,6 @@ function startGame(){
         timeDisplay.textContent = timeRemaining;
 
         if(timeRemaining<=0){
-
             endGame();
         }
 
@@ -623,11 +626,16 @@ function endGame(){
         );
     }
 
+    const stars = ElfProgress.awardStars("snowball-fight", score, [150, 300, 500]);
+
     document.getElementById("finalScore").textContent =
         "Score: " + score;
 
     document.getElementById("highScore").textContent =
         "High Score: " + high;
+
+    document.getElementById("starsEarned").textContent =
+        "⭐".repeat(stars) + ` (${stars}/3 Stars)`;
 
     document.getElementById("gameOver").style.display =
         "flex";
