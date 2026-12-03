@@ -173,10 +173,41 @@ function playSound(name){
     source.start(0);
 }
 
-// Background Music
-const music = new Audio("catch_loop.mp3");
-music.loop = true;
-music.volume = 0.4;
+// --- Background Music via Web Audio API ---
+let musicBuffer = null;
+let musicSource = null;
+const musicGain = audioCtx.createGain();
+musicGain.gain.value = 0.4;
+musicGain.connect(audioCtx.destination);
+
+async function loadMusic(){
+    try{
+        const response = await fetch("music/catch_loop.mp3");
+        if(!response.ok) return;
+        const arrayBuffer = await response.arrayBuffer();
+        musicBuffer = await audioCtx.decodeAudioData(arrayBuffer);
+    }catch(err){
+        console.warn("Music not loaded:", err);
+    }
+}
+loadMusic();
+
+function startMusic(){
+    stopMusic();
+    if(!musicBuffer) return;
+    musicSource = audioCtx.createBufferSource();
+    musicSource.buffer = musicBuffer;
+    musicSource.loop = true;
+    musicSource.connect(musicGain);
+    musicSource.start(0);
+}
+
+function stopMusic(){
+    if(musicSource){
+        try{ musicSource.stop(); }catch(e){}
+        musicSource = null;
+    }
+}
 
 // --- Game State ---
 let gameState = "menu";
@@ -372,9 +403,14 @@ function draw(){
 
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    // Background
+    // Background (proportional cover so it fills any phone/iPad screen cleanly)
     if(imgReady(bg)){
-        ctx.drawImage(bg, 0, 0, canvas.width, canvas.height);
+        const scale = Math.max(canvas.width / bg.naturalWidth, canvas.height / bg.naturalHeight);
+        const drawW = bg.naturalWidth * scale;
+        const drawH = bg.naturalHeight * scale;
+        const offsetX = (canvas.width - drawW) / 2;
+        const offsetY = (canvas.height - drawH) / 2;
+        ctx.drawImage(bg, offsetX, offsetY, drawW, drawH);
     } else {
         const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
         grad.addColorStop(0, "#0d254c");
