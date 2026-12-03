@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Reindeer Dash</title>
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+
+<style>
+html,body{
+    margin:0;
+    overflow:hidden;
+    font-family:Arial, sans-serif;
+    background:#0d254c;
+}
+
+canvas{
+    display:block;
+    touch-action:none;
+}
+
+#ui{
+    position:absolute;
+    top:15px;
+    left:15px;
+    color:white;
+    font-size:28px;
+    font-weight:bold;
+    text-shadow:2px 2px 4px #000;
+    z-index:5;
+    pointer-events:none;
+}
+
+.overlay{
+    position:absolute;
+    inset:0;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+    background:rgba(0,0,0,.65);
+    color:white;
+    z-index:10;
+    text-align:center;
+    padding:20px;
+}
+
+.overlay p{
+    font-size:20px;
+    max-width:440px;
+    line-height:1.4;
+    margin-top:10px;
+}
+
+.difficulty-buttons{
+    display:flex;
+    gap:15px;
+    margin-top:25px;
+    flex-wrap:wrap;
+    justify-content:center;
+}
+
+button{
+    padding:15px 30px;
+    font-size:22px;
+    cursor:pointer;
+    border:none;
+    border-radius:12px;
+    background:#e53935;
+    color:white;
+    font-weight:bold;
+    box-shadow:0 4px 12px rgba(0,0,0,0.3);
+    transition:transform 0.1s;
+}
+
+button:active{
+    transform:scale(0.96);
+}
+
+.btn-easy{ background:#43a047; }
+.btn-easy:hover{ background:#2e7d32; }
+
+.btn-medium{ background:#fb8c00; }
+.btn-medium:hover{ background:#ef6c00; }
+
+.btn-hard{ background:#e53935; }
+.btn-hard:hover{ background:#c62828; }
+</style>
+</head>
+<body>
+
+<div id="ui">
+    Score: <span id="score">0</span><br>
+    Time: <span id="time">30</span>
+</div>
+
+<div id="menu" class="overlay">
+    <h1>🦌 Reindeer Dash 🦌</h1>
+    <p>Tap to jump (tap twice to double-jump!) over snowmen, trees, and ice blocks while collecting carrots and stars!</p>
+    <div class="difficulty-buttons">
+        <button class="btn-easy" onclick="startGame('easy')">Easy</button>
+        <button class="btn-medium" onclick="startGame('medium')">Medium</button>
+        <button class="btn-hard" onclick="startGame('hard')">Hard</button>
+    </div>
+</div>
+
+<div id="gameOver" class="overlay" style="display:none;">
+    <h1>Time's Up!</h1>
+    <h2 id="finalScore"></h2>
+    <h2 id="highScore"></h2>
+    <h2 id="starsEarned"></h2>
+    <div class="difficulty-buttons">
+        <button class="btn-easy" onclick="startGame('easy')">Easy</button>
+        <button class="btn-medium" onclick="startGame('medium')">Medium</button>
+        <button class="btn-hard" onclick="startGame('hard')">Hard</button>
+    </div>
+    <a href="../" style="margin-top:20px; color:#ffd54f; font-size:20px; font-weight:bold; text-decoration:none;">⬅ Back to Trophy Hub</a>
+</div>
+
+<canvas id="game"></canvas>
+
+<script src="../shared/progress.js?v=2"></script>
+<script>
+ElfProgress.init("reindeer-dash", "reindeer");
+
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+let groundY = 0;
+
+function resizeCanvas(){
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    groundY = canvas.height - Math.max(85, canvas.height * 0.16);
+    if(reindeer.y + reindeer.height > groundY){
+        reindeer.y = groundY - reindeer.height;
+    }
+}
+
+const scoreDisplay = document.getElementById("score");
+const timeDisplay = document.getElementById("time");
+
+// --- Images (with clean fallback rendering) ---
+function loadImg(src){
+    const img = new Image();
+    img.src = src;
+    return img;
+}
+
+const bg = loadImg("images/forest_bg.webp");
+const reindeerRunFrames = [
+    loadImg("images/reindeer_run_1.png"),
+    loadImg("images/reindeer_run_2.png")
+];
+const reindeerJumpImg = loadImg("images/reindeer_jump.png");
+const snowmanImg = loadImg("images/snowman.png");
+const treeImg = loadImg("images/tree.png");
+const iceImg = loadImg("images/ice_block.png");
+const carrotImg = loadImg("images/carrot.png");
+const starImg = loadImg("images/star.png");
+
+function imgReady(img){
+    return img && img.complete && img.naturalWidth > 0;
+}
+
+// --- Built-In Web Audio API Synthesizer (Zero External Files Needed!) ---
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+const audioCtx = new AudioCtx();
+
+function playSound(name){
+    if(audioCtx.state === "suspended"){
+        audioCtx.resume();
+    }
+
+    const now = audioCtx.currentTime;
+
+    if(name === "jump"){
+        // Upward bouncy boing
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(240, now);
+        osc.frequency.exponentialRampToValueAtTime(580, now + 0.16);
+
+        gain.gain.setValueAtTime(0.25, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.18);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.18);
+
+    } else if(name === "collect"){
+        // Crisp two-tone carrot pop
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(523.25, now);        // C5
+        osc.frequency.setValueAtTime(659.25, now + 0.06); // E5
+
+        gain.gain.setValueAtTime(0.25, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.16);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.16);
+
+    } else if(name === "star"){
+        // Sparkling 4-note arpeggio chime
+        const notes = [587.33, 739.99, 880.00, 1174.66]; // D5, F#5, A5, D6
+        notes.forEach((freq, idx) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = "sine";
+            const start = now + idx * 0.055;
+            osc.frequency.setValueAtTime(freq, start);
+
+            gain.gain.setValueAtTime(0.22, start);
+            gain.gain.exponentialRampToValueAtTime(0.008, start + 0.22);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(start);
+            osc.stop(start + 0.22);
+        });
+
+    } else if(name === "hit"){
+        // Low thud / bump
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(140, now);
+        osc.frequency.exponentialRampToValueAtTime(48, now + 0.24);
+
+        gain.gain.setValueAtTime(0.28, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.25);
+
+    } else if(name === "click"){
+        // Short clean UI click
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(700, now);
+
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.05);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.05);
+
+    } else if(name === "gameover"){
+        // Cheerful holiday finish cadence
+        const melody = [
+            { f: 523.25, t: 0.00, d: 0.14 }, // C5
+            { f: 659.25, t: 0.14, d: 0.14 }, // E5
+            { f: 783.99, t: 0.28, d: 0.14 }, // G5
+            { f: 1046.50, t: 0.44, d: 0.35 } // C6
+        ];
+        melody.forEach(note => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = "triangle";
+            osc.frequency.setValueAtTime(note.f, now + note.t);
+
+            gain.gain.setValueAtTime(0.22, now + note.t);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + note.t + note.d);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now + note.t);
+            osc.stop(now + note.t + note.d);
+        });
+    }
+}
+
+// --- Synthesized Looping Holiday Chiptune Music ---
+let musicInterval = null;
+let musicStep = 0;
+
+// Upbeat "Jingle Bells" style festive loop (MIDI note frequencies, 0 = rest)
+const DASH_MELODY = [
+    659.25, 659.25, 659.25, 0,      // E E E -
+    659.25, 659.25, 659.25, 0,      // E E E -
+    659.25, 783.99, 523.25, 587.33, // E G C D
+    659.25, 0,      0,      0,      // E - - -
+    698.46, 698.46, 698.46, 698.46, // F F F F
+    698.46, 659.25, 659.25, 659.25, // F E E E
+    659.25, 587.33, 587.33, 659.25, // E D D E
+    587.33, 0,      783.99, 0       // D - G -
+];
+
+function startMusic(){
+    stopMusic();
+    musicStep = 0;
+    musicInterval = setInterval(() => {
+        if(gameState !== "playing") return;
+        if(audioCtx.state === "suspended") audioCtx.resume();
+
+        const freq = DASH_MELODY[musicStep % DASH_MELODY.length];
+        musicStep++;
+
+        if(freq > 0){
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = "triangle";
+            osc.frequency.setValueAtTime(freq, now);
+
+            gain.gain.setValueAtTime(0.08, now);
+            gain.gain.exponentialRampToValueAtTime(0.005, now + 0.14);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.15);
+        }
+    }, 170); // ~176 BPM upbeat tempo
+}
+
+function stopMusic(){
+    if(musicInterval){
+        clearInterval(musicInterval);
+        musicInterval = null;
+    }
+}
+
+// --- Difficulty Settings ---
+const DIFFICULTIES = {
+    easy: {
+        scrollSpeed: 5.5,
+        speedRamp: 0.06,
+        minSpawnGap: 1.45,
+        maxSpawnGap: 2.15
+    },
+    medium: {
+        scrollSpeed: 7.2,
+        speedRamp: 0.09,
+        minSpawnGap: 1.15,
+        maxSpawnGap: 1.75
+    },
+    hard: {
+        scrollSpeed: 9.0,
+        speedRamp: 0.12,
+        minSpawnGap: 0.90,
+        maxSpawnGap: 1.40
+    }
+};
+
+let currentDifficulty = "easy";
+
+// --- Game State ---
+let gameState = "menu";
+let score = 0;
+let timeRemaining = 30;
+let timer;
+
+let obstacles = [];
+let collectibles = [];
+let popups = [];
+let snowFlakes = [];
+
+let nextSpawnTimer = 1.0;
+let distanceScoreTimer = 0;
+let shakeTimer = 0;
+let invulnTimer = 0;
+let bgScrollX = 0;
+let lastFrameTime = performance.now();
+
+// Player Reindeer
+const reindeer = {
+    x: 80,
+    y: 0,
+    width: 90,
+    height: 90,
+    vy: 0,
+    gravity: 0.72,
+    jumpForce: -15.5,
+    jumpsUsed: 0,
+    maxJumps: 2,
+    frame: 0,
+    frameTimer: 0
+};
+
+resizeCanvas();
+window.addEventListener("resize", resizeCanvas);
+
+// Initialize ambient snow particles
+for(let i = 0; i < 45; i++){
+    snowFlakes.push({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        r: 1.5 + Math.random() * 2.5,
+        vy: 0.8 + Math.random() * 1.4,
+        vx: -0.5 - Math.random() * 0.8
+    });
+}
+
+// --- Jump Input (Tap or Space/Up Arrow) ---
+function triggerJump(){
+    if(gameState !== "playing") return;
+
+    if(reindeer.jumpsUsed < reindeer.maxJumps){
+        reindeer.vy = reindeer.jumpsUsed === 0 ? reindeer.jumpForce : reindeer.jumpForce * 0.88;
+        reindeer.jumpsUsed++;
+        playSound("jump");
+    }
+}
+
+canvas.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    triggerJump();
+});
+
+window.addEventListener("keydown", e => {
+    if(e.code === "Space" || e.code === "ArrowUp"){
+        e.preventDefault();
+        triggerJump();
+    }
+});
+
+// --- Spawning Obstacles & Collectibles ---
+function spawnWave(){
+    const types = [
+        { kind: "snowman", img: snowmanImg, w: 68, h: 78 },
+        { kind: "tree",    img: treeImg,    w: 72, h: 86 },
+        { kind: "ice",     img: iceImg,     w: 74, h: 52 }
+    ];
+
+    const chosen = types[Math.floor(Math.random() * types.length)];
+    const spawnX = canvas.width + 60;
+
+    obstacles.push({
+        kind: chosen.kind,
+        img: chosen.img,
+        x: spawnX,
+        y: groundY - chosen.h,
+        width: chosen.w,
+        height: chosen.h,
+        hit: false
+    });
+
+    // Spawn a carrot arc above the obstacle or a star after it
+    if(Math.random() < 0.75){
+        collectibles.push({
+            type: "carrot",
+            points: 15,
+            img: carrotImg,
+            x: spawnX + chosen.w / 2 - 22,
+            y: groundY - chosen.h - 75,
+            size: 44,
+            bobOffset: Math.random() * Math.PI * 2
+        });
+    }
+
+    if(Math.random() < 0.35){
+        collectibles.push({
+            type: "star",
+            points: 50,
+            img: starImg,
+            x: spawnX + chosen.w + 110,
+            y: groundY - 145,
+            size: 46,
+            bobOffset: Math.random() * Math.PI * 2
+        });
+    }
+}
+
+function addPopup(x, y, text, color){
+    popups.push({ x, y, text, color, life: 45 });
+}
+
+function update(dt, deltaSeconds){
+    const settings = DIFFICULTIES[currentDifficulty];
+    const elapsed = 30 - timeRemaining;
+    const currentSpeed = settings.scrollSpeed + elapsed * settings.speedRamp;
+
+    // Background parallax scroll
+    bgScrollX = (bgScrollX - currentSpeed * 0.4 * dt) % canvas.width;
+
+    if(shakeTimer > 0) shakeTimer -= dt;
+    if(invulnTimer > 0) invulnTimer -= dt;
+
+    // Passive running points (5 pts per second survived)
+    distanceScoreTimer += deltaSeconds;
+    if(distanceScoreTimer >= 1.0){
+        score += 5;
+        scoreDisplay.textContent = score;
+        distanceScoreTimer -= 1.0;
+    }
+
+    // Reindeer physics
+    reindeer.x = Math.min(110, canvas.width * 0.14);
+    reindeer.vy += reindeer.gravity * dt;
+    reindeer.y += reindeer.vy * dt;
+
+    if(reindeer.y >= groundY - reindeer.height){
+        reindeer.y = groundY - reindeer.height;
+        reindeer.vy = 0;
+        reindeer.jumpsUsed = 0;
+    }
+
+    // Run animation frame
+    if(reindeer.jumpsUsed === 0){
+        reindeer.frameTimer += dt;
+        if(reindeer.frameTimer > 7){
+            reindeer.frame = (reindeer.frame + 1) % 2;
+            reindeer.frameTimer = 0;
+        }
+    }
+
+    // Obstacle spawning
+    nextSpawnTimer -= deltaSeconds;
+    if(nextSpawnTimer <= 0){
+        spawnWave();
+        nextSpawnTimer = settings.minSpawnGap + Math.random() * (settings.maxSpawnGap - settings.minSpawnGap);
+    }
+
+    // Reindeer forgiving hitbox
+    const rLeft   = reindeer.x + reindeer.width * 0.22;
+    const rRight  = reindeer.x + reindeer.width * 0.78;
+    const rTop    = reindeer.y + reindeer.height * 0.18;
+    const rBottom = reindeer.y + reindeer.height * 0.88;
+
+    // Update obstacles
+    for(let i = obstacles.length - 1; i >= 0; i--){
+        const obs = obstacles[i];
+        obs.x -= currentSpeed * dt;
+
+        if(!obs.hit && invulnTimer <= 0){
+            const oLeft   = obs.x + obs.width * 0.18;
+            const oRight  = obs.x + obs.width * 0.82;
+            const oTop    = obs.y + obs.height * 0.15;
+            const oBottom = obs.y + obs.height;
+
+            if(rRight > oLeft && rLeft < oRight && rBottom > oTop && rTop < oBottom){
+                obs.hit = true;
+                invulnTimer = 45; // brief invulnerability blink
+                shakeTimer = 14;
+                score = Math.max(0, score - 20);
+                scoreDisplay.textContent = score;
+                playSound("hit");
+                addPopup(reindeer.x + reindeer.width / 2, reindeer.y - 10, "-20!", "#ff5252");
+            }
+        }
+
+        if(obs.x + obs.width < -50){
+            obstacles.splice(i, 1);
+        }
+    }
+
+    // Update collectibles
+    for(let i = collectibles.length - 1; i >= 0; i--){
+        const c = collectibles[i];
+        c.x -= currentSpeed * dt;
+        c.bobOffset += 0.08 * dt;
+
+        const cCenterX = c.x + c.size / 2;
+        const cCenterY = c.y + c.size / 2 + Math.sin(c.bobOffset) * 5;
+
+        if(cCenterX > rLeft - 10 && cCenterX < rRight + 10 && cCenterY > rTop - 10 && cCenterY < rBottom + 10){
+            score += c.points;
+            scoreDisplay.textContent = score;
+
+            if(c.type === "star"){
+                playSound("star");
+                addPopup(cCenterX, cCenterY - 15, "+50!", "#ffd740");
+            } else {
+                playSound("collect");
+                addPopup(cCenterX, cCenterY - 15, "+15", "#69f0ae");
+            }
+
+            collectibles.splice(i, 1);
+            continue;
+        }
+
+        if(c.x + c.size < -50){
+            collectibles.splice(i, 1);
+        }
+    }
+
+    // Popups
+    for(let i = popups.length - 1; i >= 0; i--){
+        popups[i].y -= 1.5 * dt;
+        popups[i].life -= dt;
+        if(popups[i].life <= 0) popups.splice(i, 1);
+    }
+
+    // Ambient snow
+    snowFlakes.forEach(s => {
+        s.x += (s.vx - currentSpeed * 0.25) * dt;
+        s.y += s.vy * dt;
+        if(s.x < 0) s.x = canvas.width;
+        if(s.y > canvas.height){ s.y = 0; s.x = Math.random() * canvas.width; }
+    });
+}
+
+function draw(){
+    ctx.save();
+
+    if(shakeTimer > 0){
+        ctx.translate((Math.random() - 0.5) * 12, (Math.random() - 0.5) * 12);
+    }
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Scrolling Background
+    if(imgReady(bg)){
+        ctx.drawImage(bg, bgScrollX, 0, canvas.width, canvas.height);
+        ctx.drawImage(bg, bgScrollX + canvas.width, 0, canvas.width, canvas.height);
+    } else {
+        const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+        grad.addColorStop(0, "#0b1e3d");
+        grad.addColorStop(1, "#255ca8");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+
+    // Ambient Snowflakes
+    ctx.fillStyle = "rgba(255,255,255,0.75)";
+    snowFlakes.forEach(s => {
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+    });
+
+    // Snowy Ground Strip
+    ctx.fillStyle = "#e3f2fd";
+    ctx.fillRect(0, groundY, canvas.width, canvas.height - groundY);
+    ctx.fillStyle = "#90caf9";
+    ctx.fillRect(0, groundY, canvas.width, 8);
+
+    // Collectibles
+    collectibles.forEach(c => {
+        const drawY = c.y + Math.sin(c.bobOffset) * 5;
+        if(imgReady(c.img)){
+            ctx.drawImage(c.img, c.x, drawY, c.size, c.size);
+        } else {
+            ctx.fillStyle = c.type === "star" ? "#ffd54f" : "#ff7043";
+            ctx.beginPath();
+            ctx.arc(c.x + c.size / 2, drawY + c.size / 2, c.size * 0.42, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    });
+
+    // Obstacles
+    obstacles.forEach(obs => {
+        if(imgReady(obs.img)){
+            ctx.drawImage(obs.img, obs.x, obs.y, obs.width, obs.height);
+        } else {
+            ctx.fillStyle = obs.kind === "tree" ? "#2e7d32" : obs.kind === "ice" ? "#81d4fa" : "#ffffff";
+            ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
+        }
+    });
+
+    // Player Reindeer (flashes briefly if hit)
+    const visible = invulnTimer <= 0 || Math.floor(invulnTimer / 4) % 2 === 0;
+    if(visible){
+        const activeImg = reindeer.jumpsUsed > 0
+            ? reindeerJumpImg
+            : reindeerRunFrames[reindeer.frame];
+
+        if(imgReady(activeImg)){
+            ctx.drawImage(activeImg, reindeer.x, reindeer.y, reindeer.width, reindeer.height);
+        } else {
+            // Clean fallback reindeer silhouette + red nose
+            ctx.fillStyle = "#8d6e63";
+            ctx.beginPath();
+            ctx.roundRect(reindeer.x + 15, reindeer.y + 20, 60, 60, 14);
+            ctx.fill();
+            ctx.fillStyle = "#e53935";
+            ctx.beginPath();
+            ctx.arc(reindeer.x + 76, reindeer.y + 38, 7, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    }
+
+    // Floating Score Popups
+    popups.forEach(p => {
+        ctx.globalAlpha = Math.max(0, Math.min(1, p.life / 20));
+        ctx.font = "bold 26px Arial";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#000";
+        ctx.fillText(p.text, p.x + 2, p.y + 2);
+        ctx.fillStyle = p.color;
+        ctx.fillText(p.text, p.x, p.y);
+        ctx.globalAlpha = 1;
+    });
+
+    ctx.restore();
+}
+
+function gameLoop(now){
+    const deltaSeconds = Math.min(0.1, (now - lastFrameTime) / 1000);
+    lastFrameTime = now;
+    const dt = deltaSeconds * 60;
+
+    if(gameState === "playing"){
+        update(dt, deltaSeconds);
+    }
+    draw();
+    requestAnimationFrame(gameLoop);
+}
+
+requestAnimationFrame(gameLoop);
+
+function startGame(difficulty = "easy"){
+    currentDifficulty = difficulty;
+
+    if(audioCtx.state === "suspended"){
+        audioCtx.resume();
+    }
+
+    playSound("click");
+
+    score = 0;
+    timeRemaining = 30;
+    obstacles = [];
+    collectibles = [];
+    popups = [];
+    nextSpawnTimer = 0.8;
+    distanceScoreTimer = 0;
+    shakeTimer = 0;
+    invulnTimer = 0;
+    lastFrameTime = performance.now();
+
+    reindeer.y = groundY - reindeer.height;
+    reindeer.vy = 0;
+    reindeer.jumpsUsed = 0;
+
+    scoreDisplay.textContent = "0";
+    timeDisplay.textContent = "30";
+
+    document.getElementById("menu").style.display = "none";
+    document.getElementById("gameOver").style.display = "none";
+
+    gameState = "playing";
+
+    startMusic();
+
+    clearInterval(timer);
+    timer = setInterval(() => {
+        timeRemaining--;
+        timeDisplay.textContent = timeRemaining;
+
+        if(timeRemaining <= 0){
+            endGame();
+        }
+    }, 1000);
+}
+
+function endGame(){
+    gameState = "over";
+    clearInterval(timer);
+
+    stopMusic();
+    playSound("gameover");
+
+    let high = Number(localStorage.getItem("reindeerHigh") || 0);
+    if(score > high){
+        high = score;
+        localStorage.setItem("reindeerHigh", score);
+    }
+
+    const stars = ElfProgress.awardStars("reindeer-dash", score, [200, 350, 500]);
+
+    document.getElementById("finalScore").textContent = "Score: " + score;
+    document.getElementById("highScore").textContent = "High Score: " + high;
+    document.getElementById("starsEarned").textContent = "⭐".repeat(stars) + ` (${stars}/3 Stars)`;
+    document.getElementById("gameOver").style.display = "flex";
+}
+</script>
+</body>
+</html>
