@@ -6,13 +6,15 @@ const ElfProgress = (() => {
         "snowball-fight": "snowflake",
         "catch-presents": "present",
         "reindeer-dash": "reindeer",
-        "gingerbread-smash": "gingerbread",
+        "toy-factory": "toy",
         "chimney-drop": "chimney",
         "build-snowman": "snowman",
         "target-toss": "ornament",
         "light-untangle": "bulb",
         "sleigh-delivery": "sleigh",
-        "north-pole-challenge": "star"
+        "north-pole-challenge": "star",
+        // Reserved for expansion (#11+)
+        "gingerbread-smash": "gingerbread"
     };
 
     function get() {
@@ -29,7 +31,7 @@ const ElfProgress = (() => {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
     }
 
-    // Automatically runs when a game opens via an NFC tag (?token=snowflake)
+    // Automatically runs when a game opens via an NFC tag (?token=toy)
     function init(gameId, expectedToken) {
         const params = new URLSearchParams(window.location.search);
         const scannedToken = (params.get("token") || "").toLowerCase().trim();
@@ -71,5 +73,5 @@ const ElfProgress = (() => {
         return earned;
     }
 
-    return { init, awardStars };
+    return { init, awardStars, get, GAME_TOKENS };
 })();
