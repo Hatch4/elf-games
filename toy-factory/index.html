@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Toy Factory Sort - North Pole Arcade</title>
+  <script src="../shared/progress.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #1a1025;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #fff;
+    }
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+    .overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: rgba(18, 11, 30, 0.84);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      z-index: 10;
+      padding: 20px;
+      text-align: center;
+    }
+    .hidden { display: none !important; }
+    h1 {
+      font-size: clamp(2rem, 6vw, 3.2rem);
+      color: #ffd166;
+      text-shadow: 0 4px 0 #9e2a2b;
+      margin-bottom: 10px;
+    }
+    p.subtitle {
+      font-size: clamp(1rem, 3vw, 1.2rem);
+      color: #e0fbfc;
+      max-width: 460px;
+      margin-bottom: 22px;
+      line-height: 1.4;
+    }
+    .legend {
+      display: flex;
+      gap: 14px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .legend-card {
+      background: rgba(255, 255, 255, 0.1);
+      border: 2px solid rgba(255, 255, 255, 0.2);
+      border-radius: 14px;
+      padding: 10px 14px;
+      font-size: 0.95rem;
+    }
+    .diff-row {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-bottom: 18px;
+    }
+    button {
+      border: none;
+      border-radius: 14px;
+      padding: 14px 24px;
+      font-size: 1.1rem;
+      font-weight: 800;
+      cursor: pointer;
+      color: #fff;
+      box-shadow: 0 5px 0 rgba(0,0,0,0.35);
+      transition: transform 0.08s ease;
+    }
+    button:active { transform: translateY(3px); }
+    .btn-easy   { background: #2a9d8f; }
+    .btn-med    { background: #f4a261; color: #1d1e2c; }
+    .btn-hard   { background: #e63946; }
+    .btn-hub    { background: #457b9d; margin-top: 10px; font-size: 0.95rem; padding: 10px 18px; }
+    #topBar {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      z-index: 5;
+      font-weight: 800;
+      font-size: 1.1rem;
+      text-shadow: 0 2px 4px rgba(0,0,0,0.7);
+    }
+    .pill {
+      background: rgba(0, 0, 0, 0.55);
+      border: 1px solid rgba(255,255,255,0.25);
+      padding: 6px 14px;
+      border-radius: 999px;
+      pointer-events: auto;
+    }
+  </style>
+</head>
+<body>
+  <div id="topBar">
+    <div class="pill" id="scorePill">Toys: 0 / 15</div>
+    <div class="pill" id="livesPill">❤️❤️❤️</div>
+    <button class="pill" id="muteBtn" style="color:#fff;box-shadow:none;padding:6px 12px;">🔊</button>
+  </div>
+
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Start Screen -->
+  <div id="startOverlay" class="overlay">
+    <h1>🚂 Toy Factory Sort</h1>
+    <p class="subtitle">Send good toys down the conveyor belt into Santa's Sleigh! <strong>Tap the Grinch Bombs 💣</strong> to knock them off the belt before they reach the sleigh!</p>
+    <div class="legend">
+      <div class="legend-card">🚂 🧸 🤖 Let Reach Sleigh (+1)</div>
+      <div class="legend-card">⭐ Golden Star: Tap for +2!</div>
+      <div class="legend-card">💣 Grinch Bomb: Tap to Destroy!</div>
+    </div>
+    <div class="diff-row">
+      <button class="btn-easy" onclick="startGame('easy')">Easy (15 Toys)</button>
+      <button class="btn-med"  onclick="startGame('medium')">Medium (22 Toys)</button>
+      <button class="btn-hard" onclick="startGame('hard')">Hard (30 Toys)</button>
+    </div>
+    <button class="btn-hub" onclick="window.location.href='../index.html'">⬅ Back to Trophy Hub</button>
+  </div>
+
+  <!-- Game Over / Win Screen -->
+  <div id="endOverlay" class="overlay hidden">
+    <h1 id="endTitle">🎉 Shift Complete!</h1>
+    <p class="subtitle" id="endMsg">You packed Santa's sleigh and earned the Toy Factory Trophy!</p>
+    <div class="diff-row">
+      <button class="btn-easy" onclick="startGame(currentDiff)">Play Again</button>
+      <button class="btn-hub"  onclick="window.location.href='../index.html'">🏆 Trophy Hub</button>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================
+    // 1. SHARED TROPHY & URL TOKEN INTEGRATION
+    // =========================================================
+    const GAME_ID = 'toy-factory';
+    const TROPHY_KEY = 'toy';
+
+    (function checkUrlToken() {
+      const params = new URLSearchParams(window.location.search);
+      const token = params.get('token');
+      if (token === TROPHY_KEY && window.ElfProgress && typeof ElfProgress.unlockTrophy === 'function') {
+        ElfProgress.unlockTrophy(TROPHY_KEY);
+      }
+    })();
+
+    // =========================================================
+    // 2. BACKGROUND & SPRITE PRELOADER WITH EMOJI FALLBACKS
+    // =========================================================
+    const bgImg = new Image();
+    bgImg.src = 'images/workshop_bg.webp';
+
+    const SPRITE_MANIFEST = {
+      toy_train: { src: 'images/toy_train.png', fallback: '🚂' },
+      toy_bear:  { src: 'images/toy_bear.png',  fallback: '🧸' },
+      toy_robot: { src: 'images/toy_robot.png', fallback: '🤖' },
+      toy_drum:  { src: 'images/toy_drum.png',  fallback: '🥁' },
+      toy_horse: { src: 'images/toy_horse.png', fallback: '🎠' },
+      gift_box:  { src: 'images/gift_box.png',  fallback: '🎁' },
+      star:      { src: 'images/star.png',      fallback: '⭐' },
+      bomb:      { src: 'images/bomb.png',      fallback: '💣' },
+      sleigh:    { src: 'images/sleigh.png',    fallback: '🛷' }
+    };
+
+    const sprites = {};
+    for (const [key, entry] of Object.entries(SPRITE_MANIFEST)) {
+      const img = new Image();
+      img.src = entry.src;
+      sprites[key] = { img, fallback: entry.fallback };
+    }
+
+    function drawSprite(key, x, y, drawSize, fallbackFontPx) {
+      const entry = sprites[key];
+      if (entry && entry.img.complete && entry.img.naturalWidth > 0) {
+        ctx.drawImage(entry.img, x - drawSize / 2, y - drawSize / 2, drawSize, drawSize);
+      } else {
+        ctx.font = `${fallbackFontPx}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(entry ? entry.fallback : '🎁', x, y);
+      }
+    }
+
+    function drawWorkshopBackground() {
+      if (bgImg.complete && bgImg.naturalWidth > 0) {
+        const iw = bgImg.naturalWidth;
+        const ih = bgImg.naturalHeight;
+        const scale = Math.max(W / iw, H / ih);
+        const dw = iw * scale;
+        const dh = ih * scale;
+        const dx = (W - dw) * 0.5;
+        const dy = (H - dh) * 0.5;
+        ctx.drawImage(bgImg, dx, dy, dw, dh);
+      } else {
+        // Fallback gradient & string lights if workshop_bg.webp is missing
+        const grad = ctx.createLinearGradient(0, 0, 0, H);
+        grad.addColorStop(0, '#241438');
+        grad.addColorStop(1, '#3b1d4a');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, W, H);
+
+        const bulbColors = ['#ff595e', '#ffca3a', '#8ac926', '#1982c4'];
+        for (let x = 20; x < W; x += 48) {
+          ctx.fillStyle = bulbColors[(x / 48) % bulbColors.length];
+          ctx.beginPath();
+          ctx.arc(x, 68 + Math.sin(x * 0.04) * 8, 7, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    // =========================================================
+    // 3. WEB AUDIO SYNTHESIZER (iOS Safari Safe)
+    // =========================================================
+    let audioCtx = null;
+    let isMuted = false;
+    let bgmTimer = null;
+
+    function initAudio() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContext();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function playTone(freq, duration, type = 'triangle', vol = 0.14, delay = 0) {
+      if (isMuted || !audioCtx) return;
+      const now = audioCtx.currentTime + delay;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + duration);
+    }
+
+    function sfxGoodToy() {
+      playTone(523.25, 0.10, 'triangle', 0.15, 0);
+      playTone(659.25, 0.14, 'triangle', 0.15, 0.07);
+    }
+
+    function sfxStarBonus() {
+      playTone(659.25, 0.08, 'sine', 0.16, 0);
+      playTone(880.00, 0.08, 'sine', 0.16, 0.06);
+      playTone(1046.5, 0.18, 'sine', 0.18, 0.12);
+    }
+
+    function sfxSmashBomb() {
+      playTone(220, 0.08, 'square', 0.15, 0);
+      playTone(440, 0.12, 'triangle', 0.15, 0.05);
+    }
+
+    function sfxExplosion() {
+      playTone(140, 0.25, 'sawtooth', 0.22, 0);
+      playTone(90,  0.30, 'sawtooth', 0.22, 0.08);
+    }
+
+    function sfxWin() {
+      [523.25, 659.25, 783.99, 1046.5].forEach((n, i) => playTone(n, 0.22, 'triangle', 0.18, i * 0.11));
+    }
+
+    function startMusic() {
+      stopMusic();
+      const notes = [392.00, 440.00, 493.88, 523.25, 493.88, 440.00, 392.00, 329.63];
+      let step = 0;
+      bgmTimer = setInterval(() => {
+        if (!isMuted && gameRunning) {
+          playTone(notes[step % notes.length], 0.16, 'sine', 0.05);
+          step++;
+        }
+      }, 260);
+    }
+
+    function stopMusic() {
+      if (bgmTimer) {
+        clearInterval(bgmTimer);
+        bgmTimer = null;
+      }
+    }
+
+    document.getElementById('muteBtn').addEventListener('click', () => {
+      isMuted = !isMuted;
+      document.getElementById('muteBtn').textContent = isMuted ? '🔇' : '🔊';
+    });
+
+    // =========================================================
+    // 4. CANVAS & GAME STATE (120Hz deltaTime Normalized)
+    // =========================================================
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    let W = 0, H = 0;
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = window.innerWidth;
+      H = window.innerHeight;
+      canvas.width = W * dpr;
+      canvas.height = H * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    const DIFFICULTIES = {
+      easy:   { goal: 15, speed: 155, spawnInterval: 1.35, bombChance: 0.32, starChance: 0.16 },
+      medium: { goal: 22, speed: 225, spawnInterval: 1.00, bombChance: 0.40, starChance: 0.15 },
+      hard:   { goal: 30, speed: 300, spawnInterval: 0.76, bombChance: 0.48, starChance: 0.14 }
+    };
+
+    const GOOD_TOY_KEYS = ['toy_train', 'toy_bear', 'toy_robot', 'toy_drum', 'toy_horse', 'gift_box'];
+
+    let currentDiff = 'easy';
+    let gameRunning = false;
+    let score = 0;
+    let lives = 3;
+    let beltOffset = 0;
+    let spawnTimer = 0;
+    let items = [];
+    let particles = [];
+    let lastTime = 0;
+
+    function getBeltY() {
+      return H * 0.62;
+    }
+
+    function startGame(diff) {
+      initAudio();
+      currentDiff = diff;
+      score = 0;
+      lives = 3;
+      items = [];
+      particles = [];
+      spawnTimer = 0.2;
+      gameRunning = true;
+
+      document.getElementById('startOverlay').classList.add('hidden');
+      document.getElementById('endOverlay').classList.add('hidden');
+      updateHUD();
+      startMusic();
+
+      lastTime = performance.now();
+      requestAnimationFrame(loop);
+    }
+
+    function updateHUD() {
+      const goal = DIFFICULTIES[currentDiff].goal;
+      document.getElementById('scorePill').textContent = `Toys: ${score} / ${goal}`;
+      document.getElementById('livesPill').textContent = '❤️'.repeat(Math.max(0, lives)) + '🖤'.repeat(Math.max(0, 3 - lives));
+    }
+
+    function spawnItem() {
+      const cfg = DIFFICULTIES[currentDiff];
+      const r = Math.random();
+      let kind = 'toy';
+      let spriteKey = GOOD_TOY_KEYS[Math.floor(Math.random() * GOOD_TOY_KEYS.length)];
+
+      if (r < cfg.bombChance) {
+        kind = 'bomb';
+        spriteKey = 'bomb';
+      } else if (r < cfg.bombChance + cfg.starChance) {
+        kind = 'star';
+        spriteKey = 'star';
+      }
+
+      const beltY = getBeltY();
+      items.push({
+        x: -45,
+        y: beltY - 34,
+        radius: 38,
+        kind,
+        spriteKey,
+        wobble: Math.random() * Math.PI * 2
+      });
+    }
+
+    function addBurst(x, y, text, color) {
+      particles.push({ x, y, text, color, life: 0.75, vy: -70 });
+    }
+
+    // Touch / Click Handler
+    function handleTap(clientX, clientY) {
+      if (!gameRunning) return;
+      initAudio();
+
+      for (let i = items.length - 1; i >= 0; i--) {
+        const it = items[i];
+        const dx = clientX - it.x;
+        const dy = clientY - it.y;
+        if (Math.hypot(dx, dy) <= it.radius + 16) {
+          if (it.kind === 'bomb') {
+            sfxSmashBomb();
+            addBurst(it.x, it.y - 20, 'SMASH! 💥', '#ffd166');
+            items.splice(i, 1);
+          } else if (it.kind === 'star') {
+            sfxStarBonus();
+            score += 2;
+            addBurst(it.x, it.y - 20, '+2 BONUS! ⭐', '#80ffdb');
+            items.splice(i, 1);
+            updateHUD();
+            checkWin();
+          } else {
+            // Tapped a good toy off the belt by mistake
+            sfxExplosion();
+            lives--;
+            addBurst(it.x, it.y - 20, 'OOPS! Good Toy!', '#ff6b6b');
+            items.splice(i, 1);
+            updateHUD();
+            checkLoss();
+          }
+          break;
+        }
+      }
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      handleTap(e.clientX, e.clientY);
+    });
+
+    function checkWin() {
+      const goal = DIFFICULTIES[currentDiff].goal;
+      if (score >= goal) {
+        gameRunning = false;
+        stopMusic();
+        sfxWin();
+        if (window.ElfProgress) {
+          if (typeof ElfProgress.unlockTrophy === 'function') ElfProgress.unlockTrophy(TROPHY_KEY);
+          if (typeof ElfProgress.addStars === 'function') ElfProgress.addStars(currentDiff === 'hard' ? 3 : currentDiff === 'medium' ? 2 : 1);
+        }
+        document.getElementById('endTitle').textContent = '🏆 Toy Trophy Unlocked!';
+        document.getElementById('endMsg').textContent = `Awesome job! You packed ${score} toys safely into Santa's Sleigh!`;
+        document.getElementById('endOverlay').classList.remove('hidden');
+      }
+    }
+
+    function checkLoss() {
+      if (lives <= 0) {
+        gameRunning = false;
+        stopMusic();
+        document.getElementById('endTitle').textContent = '💥 Conveyor Jammed!';
+        document.getElementById('endMsg').textContent = 'Watch out for Grinch Bombs and let the good toys reach the sleigh!';
+        document.getElementById('endOverlay').classList.remove('hidden');
+      }
+    }
+
+    function loop(now) {
+      if (!gameRunning) return;
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+
+      const cfg = DIFFICULTIES[currentDiff];
+      beltOffset = (beltOffset + cfg.speed * dt) % 48;
+
+      spawnTimer -= dt;
+      if (spawnTimer <= 0) {
+        spawnItem();
+        spawnTimer = cfg.spawnInterval;
+      }
+
+      const sleighX = W - 85;
+      const beltY = getBeltY();
+
+      for (let i = items.length - 1; i >= 0; i--) {
+        const it = items[i];
+        it.x += cfg.speed * dt;
+        it.wobble += dt * 8;
+
+        if (it.x >= sleighX) {
+          if (it.kind === 'bomb') {
+            sfxExplosion();
+            lives--;
+            addBurst(sleighX - 20, beltY - 50, 'BOOM! -1 ❤️', '#ff4d6d');
+            items.splice(i, 1);
+            updateHUD();
+            checkLoss();
+          } else {
+            sfxGoodToy();
+            score += 1;
+            addBurst(sleighX - 20, beltY - 50, '+1 🎁', '#a8ff78');
+            items.splice(i, 1);
+            updateHUD();
+            checkWin();
+          }
+        }
+      }
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.y += p.vy * dt;
+        p.life -= dt;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+
+      draw(beltY, sleighX);
+      requestAnimationFrame(loop);
+    }
+
+    function draw(beltY, sleighX) {
+      // Workshop background (workshop_bg.webp with fallback)
+      drawWorkshopBackground();
+
+      // Conveyor Belt Beam with subtle drop shadow
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+      ctx.fillRect(0, beltY + 32, W - 50, 8);
+      ctx.fillStyle = '#4a4e69';
+      ctx.fillRect(0, beltY, W - 55, 34);
+      ctx.fillStyle = '#22223b';
+      ctx.fillRect(0, beltY + 6, W - 55, 22);
+
+      // Moving Belt Rollers
+      ctx.fillStyle = '#9a8c98';
+      for (let x = -48 + beltOffset; x < W - 65; x += 48) {
+        ctx.beginPath();
+        ctx.arc(x, beltY + 17, 8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Santa's Sleigh Chute on Right (192x192 PNG drawn at 96x96)
+      drawSprite('sleigh', sleighX + 18, beltY - 14, 96, 68);
+
+      // Items on Belt (128x128 PNGs drawn at 68x68)
+      for (const it of items) {
+        const bounce = Math.abs(Math.sin(it.wobble)) * 4;
+        drawSprite(it.spriteKey, it.x, it.y - bounce, 68, 54);
+      }
+
+      // Floating Score / Smash Popups (with dark outline for contrast on wood background)
+      ctx.font = 'bold 20px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = 'rgba(18, 11, 30, 0.85)';
+      for (const p of particles) {
+        ctx.globalAlpha = Math.max(0, p.life / 0.75);
+        ctx.strokeText(p.text, p.x, p.y);
+        ctx.fillStyle = p.color;
+        ctx.fillText(p.text, p.x, p.y);
+      }
+      ctx.globalAlpha = 1;
+    }
+  </script>
+</body>
+</html>
