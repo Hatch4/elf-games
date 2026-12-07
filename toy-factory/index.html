@@ -153,18 +153,15 @@
   </div>
 
   <script>
-    // =========================================================
+   // =========================================================
     // 1. SHARED TROPHY & URL TOKEN INTEGRATION
     // =========================================================
     const GAME_ID = 'toy-factory';
     const TROPHY_KEY = 'toy';
 
-    (function checkUrlToken() {
-      const params = new URLSearchParams(window.location.search);
-      const token = params.get('token');
-      if (token === TROPHY_KEY && window.ElfProgress && typeof ElfProgress.unlockTrophy === 'function') {
-        ElfProgress.unlockTrophy(TROPHY_KEY);
-      }
+    if (window.ElfProgress) {
+      ElfProgress.init(GAME_ID, TROPHY_KEY);
+    }
     })();
 
     // =========================================================
@@ -452,11 +449,14 @@
         gameRunning = false;
         stopMusic();
         sfxWin();
-        if (window.ElfProgress) {
-          if (typeof ElfProgress.unlockTrophy === 'function') ElfProgress.unlockTrophy(TROPHY_KEY);
-          if (typeof ElfProgress.addStars === 'function') ElfProgress.addStars(currentDiff === 'hard' ? 3 : currentDiff === 'medium' ? 2 : 1);
-        }
-        document.getElementById('endTitle').textContent = '🏆 Toy Trophy Unlocked!';
+
+        // Map difficulty to your [1, 2, 3] star thresholds
+        const starScore = currentDiff === 'hard' ? 30 : currentDiff === 'medium' ? 20 : 10;
+        const starsEarned = window.ElfProgress
+          ? ElfProgress.awardStars(GAME_ID, starScore, [10, 20, 30])
+          : 1;
+
+        document.getElementById('endTitle').textContent = `🏆 Toy Trophy Unlocked! (${'⭐'.repeat(starsEarned)})`;
         document.getElementById('endMsg').textContent = `Awesome job! You packed ${score} toys safely into Santa's Sleigh!`;
         document.getElementById('endOverlay').classList.remove('hidden');
       }
