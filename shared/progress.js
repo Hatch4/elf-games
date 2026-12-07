@@ -75,3 +75,4 @@ const ElfProgress = (() => {
 
     return { init, awardStars, get, GAME_TOKENS };
 })();
+window.ElfProgress = ElfProgress;
