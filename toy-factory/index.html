@@ -1,4 +1,4 @@
-<!DOCTYPE html><!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -52,13 +52,13 @@
     p.subtitle {
       font-size: clamp(1rem, 3vw, 1.2rem);
       color: #e0fbfc;
-      max-width: 460px;
+      max-width: 480px;
       margin-bottom: 22px;
       line-height: 1.4;
     }
     .legend {
       display: flex;
-      gap: 14px;
+      gap: 12px;
       margin-bottom: 24px;
       flex-wrap: wrap;
       justify-content: center;
@@ -68,7 +68,7 @@
       border: 2px solid rgba(255, 255, 255, 0.2);
       border-radius: 14px;
       padding: 10px 14px;
-      font-size: 0.95rem;
+      font-size: 0.92rem;
     }
     .diff-row {
       display: flex;
@@ -80,8 +80,8 @@
     button {
       border: none;
       border-radius: 14px;
-      padding: 14px 24px;
-      font-size: 1.1rem;
+      padding: 14px 22px;
+      font-size: 1.05rem;
       font-weight: 800;
       cursor: pointer;
       color: #fff;
@@ -108,7 +108,7 @@
       text-shadow: 0 2px 4px rgba(0,0,0,0.7);
     }
     .pill {
-      background: rgba(0, 0, 0, 0.55);
+      background: rgba(0, 0, 0, 0.6);
       border: 1px solid rgba(255,255,255,0.25);
       padding: 6px 14px;
       border-radius: 999px;
@@ -118,7 +118,7 @@
 </head>
 <body>
   <div id="topBar">
-    <div class="pill" id="scorePill">Toys: 0 / 15</div>
+    <div class="pill" id="scorePill">Toys: 0 / 18</div>
     <div class="pill" id="livesPill">❤️❤️❤️</div>
     <button class="pill" id="muteBtn" style="color:#fff;box-shadow:none;padding:6px 12px;">🔊</button>
   </div>
@@ -128,16 +128,16 @@
   <!-- Start Screen -->
   <div id="startOverlay" class="overlay">
     <h1>🚂 Toy Factory Sort</h1>
-    <p class="subtitle">Send good toys down the conveyor belt into Santa's Sleigh! <strong>Tap the Grinch Bombs 💣</strong> to knock them off the belt before they reach the sleigh!</p>
+    <p class="subtitle">Toys scroll down the factory chutes into Santa's Sleigh! <strong>Tap Grinch Bombs 💣</strong> and <strong>Golden Stars ⭐</strong> directly before they reach the bottom!</p>
     <div class="legend">
-      <div class="legend-card">🚂 🧸 🤖 Let Reach Sleigh (+1)</div>
+      <div class="legend-card">🚂 🧸 🤖 Let Drop to Sleigh (+1)</div>
       <div class="legend-card">⭐ Golden Star: Tap for +2!</div>
-      <div class="legend-card">💣 Grinch Bomb: Tap to Destroy!</div>
+      <div class="legend-card">💣 Grinch Bomb: Tap to Smash!</div>
     </div>
     <div class="diff-row">
-      <button class="btn-easy" onclick="startGame('easy')">Easy (15 Toys)</button>
-      <button class="btn-med"  onclick="startGame('medium')">Medium (22 Toys)</button>
-      <button class="btn-hard" onclick="startGame('hard')">Hard (30 Toys)</button>
+      <button class="btn-easy" onclick="startGame('easy')">Easy (3 Lanes)</button>
+      <button class="btn-med"  onclick="startGame('medium')">Medium (4 Lanes)</button>
+      <button class="btn-hard" onclick="startGame('hard')">Hard (5 Lanes)</button>
     </div>
     <button class="btn-hub" onclick="window.location.href='../index.html'">⬅ Back to Trophy Hub</button>
   </div>
@@ -216,14 +216,6 @@
         grad.addColorStop(1, '#3b1d4a');
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, W, H);
-
-        const bulbColors = ['#ff595e', '#ffca3a', '#8ac926', '#1982c4'];
-        for (let x = 20; x < W; x += 48) {
-          ctx.fillStyle = bulbColors[(x / 48) % bulbColors.length];
-          ctx.beginPath();
-          ctx.arc(x, 68 + Math.sin(x * 0.04) * 8, 7, 0, Math.PI * 2);
-          ctx.fill();
-        }
       }
     }
 
@@ -309,7 +301,7 @@
     });
 
     // =========================================================
-    // 4. CANVAS & GAME STATE (120Hz deltaTime Normalized)
+    // 4. CANVAS & MULTI-LANE CONVEYOR STATE (120Hz Normalized)
     // =========================================================
     const canvas = document.getElementById('gameCanvas');
     const ctx = canvas.getContext('2d');
@@ -327,11 +319,12 @@
     resize();
 
     const DIFFICULTIES = {
-      easy:   { goal: 15, speed: 155, spawnInterval: 1.35, bombChance: 0.32, starChance: 0.16 },
-      medium: { goal: 22, speed: 225, spawnInterval: 1.00, bombChance: 0.40, starChance: 0.15 },
-      hard:   { goal: 30, speed: 300, spawnInterval: 0.76, bombChance: 0.48, starChance: 0.14 }
+      easy:   { lanes: 3, goal: 18, speed: 185, spawnInterval: 0.95, bombChance: 0.34, starChance: 0.16 },
+      medium: { lanes: 4, goal: 26, speed: 245, spawnInterval: 0.72, bombChance: 0.42, starChance: 0.15 },
+      hard:   { lanes: 5, goal: 35, speed: 310, spawnInterval: 0.56, bombChance: 0.48, starChance: 0.14 }
     };
 
+    const LANE_COLORS = ['#ff595e', '#ffca3a', '#8ac926', '#1982c4', '#b5179e'];
     const GOOD_TOY_KEYS = ['toy_train', 'toy_bear', 'toy_robot', 'toy_drum', 'toy_horse', 'gift_box'];
 
     let currentDiff = 'easy';
@@ -340,22 +333,37 @@
     let lives = 3;
     let beltOffset = 0;
     let spawnTimer = 0;
+    let laneCooldowns = [];
+    let laneFlashes = [];
     let items = [];
     let particles = [];
     let lastTime = 0;
 
-    function getBeltY() {
-      return H * 0.62;
+    function getLaneLayout() {
+      const laneCount = DIFFICULTIES[currentDiff].lanes;
+      const maxBoardW = Math.min(W - 24, laneCount * 118);
+      const laneW = maxBoardW / laneCount;
+      const startX = (W - maxBoardW) * 0.5;
+      const topY = 58;
+      const hitLineY = H - 86;
+      return { laneCount, maxBoardW, laneW, startX, topY, hitLineY };
+    }
+
+    function getLaneCenterX(laneIndex, layout) {
+      return layout.startX + layout.laneW * (laneIndex + 0.5);
     }
 
     function startGame(diff) {
       initAudio();
       currentDiff = diff;
+      const laneCount = DIFFICULTIES[diff].lanes;
       score = 0;
       lives = 3;
       items = [];
       particles = [];
-      spawnTimer = 0.2;
+      laneCooldowns = new Array(laneCount).fill(0);
+      laneFlashes = new Array(laneCount).fill(0);
+      spawnTimer = 0.25;
       gameRunning = true;
 
       document.getElementById('startOverlay').classList.add('hidden');
@@ -375,6 +383,15 @@
 
     function spawnItem() {
       const cfg = DIFFICULTIES[currentDiff];
+      const availableLanes = [];
+      for (let i = 0; i < cfg.lanes; i++) {
+        if (laneCooldowns[i] <= 0) availableLanes.push(i);
+      }
+      if (availableLanes.length === 0) return;
+
+      const lane = availableLanes[Math.floor(Math.random() * availableLanes.length)];
+      laneCooldowns[lane] = 115 / cfg.speed;
+
       const r = Math.random();
       let kind = 'toy';
       let spriteKey = GOOD_TOY_KEYS[Math.floor(Math.random() * GOOD_TOY_KEYS.length)];
@@ -387,11 +404,9 @@
         spriteKey = 'star';
       }
 
-      const beltY = getBeltY();
       items.push({
-        x: -45,
-        y: beltY - 34,
-        radius: 38,
+        lane,
+        y: 38,
         kind,
         spriteKey,
         wobble: Math.random() * Math.PI * 2
@@ -399,38 +414,49 @@
     }
 
     function addBurst(x, y, text, color) {
-      particles.push({ x, y, text, color, life: 0.75, vy: -70 });
+      particles.push({ x, y, text, color, life: 0.75, vy: -75 });
     }
 
+    function triggerItem(index, layout) {
+      const it = items[index];
+      const cx = getLaneCenterX(it.lane, layout);
+
+      if (it.kind === 'bomb') {
+        sfxSmashBomb();
+        addBurst(cx, it.y - 16, 'SMASH! 💥', '#ffd166');
+        items.splice(index, 1);
+      } else if (it.kind === 'star') {
+        sfxStarBonus();
+        score += 2;
+        addBurst(cx, it.y - 16, '+2 BONUS! ⭐', '#80ffdb');
+        items.splice(index, 1);
+        updateHUD();
+        checkWin();
+      } else {
+        sfxExplosion();
+        lives--;
+        addBurst(cx, it.y - 16, 'OOPS! Good Toy!', '#ff6b6b');
+        items.splice(index, 1);
+        updateHUD();
+        checkLoss();
+      }
+    }
+
+    // Tap directly on individual falling items only
     function handleTap(clientX, clientY) {
       if (!gameRunning) return;
       initAudio();
 
+      const layout = getLaneLayout();
+      const hitRadius = Math.min(44, layout.laneW * 0.44);
+
       for (let i = items.length - 1; i >= 0; i--) {
         const it = items[i];
-        const dx = clientX - it.x;
-        const dy = clientY - it.y;
-        if (Math.hypot(dx, dy) <= it.radius + 16) {
-          if (it.kind === 'bomb') {
-            sfxSmashBomb();
-            addBurst(it.x, it.y - 20, 'SMASH! 💥', '#ffd166');
-            items.splice(i, 1);
-          } else if (it.kind === 'star') {
-            sfxStarBonus();
-            score += 2;
-            addBurst(it.x, it.y - 20, '+2 BONUS! ⭐', '#80ffdb');
-            items.splice(i, 1);
-            updateHUD();
-            checkWin();
-          } else {
-            sfxExplosion();
-            lives--;
-            addBurst(it.x, it.y - 20, 'OOPS! Good Toy!', '#ff6b6b');
-            items.splice(i, 1);
-            updateHUD();
-            checkLoss();
-          }
-          break;
+        const cx = getLaneCenterX(it.lane, layout);
+        if (Math.hypot(clientX - cx, clientY - it.y) <= hitRadius) {
+          laneFlashes[it.lane] = 0.18;
+          triggerItem(i, layout);
+          return;
         }
       }
     }
@@ -462,7 +488,7 @@
         gameRunning = false;
         stopMusic();
         document.getElementById('endTitle').textContent = '💥 Conveyor Jammed!';
-        document.getElementById('endMsg').textContent = 'Watch out for Grinch Bombs and let the good toys reach the sleigh!';
+        document.getElementById('endMsg').textContent = 'Smash the Grinch Bombs before they drop into Santa\'s Sleigh!';
         document.getElementById('endOverlay').classList.remove('hidden');
       }
     }
@@ -473,7 +499,13 @@
       lastTime = now;
 
       const cfg = DIFFICULTIES[currentDiff];
-      beltOffset = (beltOffset + cfg.speed * dt) % 48;
+      const layout = getLaneLayout();
+      beltOffset = (beltOffset + cfg.speed * dt) % 44;
+
+      for (let i = 0; i < cfg.lanes; i++) {
+        if (laneCooldowns[i] > 0) laneCooldowns[i] -= dt;
+        if (laneFlashes[i] > 0) laneFlashes[i] -= dt;
+      }
 
       spawnTimer -= dt;
       if (spawnTimer <= 0) {
@@ -481,26 +513,24 @@
         spawnTimer = cfg.spawnInterval;
       }
 
-      const sleighX = W - 85;
-      const beltY = getBeltY();
-
       for (let i = items.length - 1; i >= 0; i--) {
         const it = items[i];
-        it.x += cfg.speed * dt;
-        it.wobble += dt * 8;
+        it.y += cfg.speed * dt;
+        it.wobble += dt * 7;
 
-        if (it.x >= sleighX) {
+        if (it.y >= layout.hitLineY) {
+          const cx = getLaneCenterX(it.lane, layout);
           if (it.kind === 'bomb') {
             sfxExplosion();
             lives--;
-            addBurst(sleighX - 20, beltY - 50, 'BOOM! -1 ❤️', '#ff4d6d');
+            addBurst(cx, layout.hitLineY - 24, 'BOOM! -1 ❤️', '#ff4d6d');
             items.splice(i, 1);
             updateHUD();
             checkLoss();
           } else {
             sfxGoodToy();
             score += 1;
-            addBurst(sleighX - 20, beltY - 50, '+1 🎁', '#a8ff78');
+            addBurst(cx, layout.hitLineY - 24, '+1 🎁', '#a8ff78');
             items.splice(i, 1);
             updateHUD();
             checkWin();
@@ -515,39 +545,92 @@
         if (p.life <= 0) particles.splice(i, 1);
       }
 
-      draw(beltY, sleighX);
+      draw(layout);
       requestAnimationFrame(loop);
     }
 
-    function draw(beltY, sleighX) {
+    function draw(layout) {
       drawWorkshopBackground();
 
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
-      ctx.fillRect(0, beltY + 32, W - 50, 8);
-      ctx.fillStyle = '#4a4e69';
-      ctx.fillRect(0, beltY, W - 55, 34);
-      ctx.fillStyle = '#22223b';
-      ctx.fillRect(0, beltY + 6, W - 55, 22);
+      const { laneCount, maxBoardW, laneW, startX, topY, hitLineY } = layout;
+      const boardH = hitLineY - topY;
 
-      ctx.fillStyle = '#9a8c98';
-      for (let x = -48 + beltOffset; x < W - 65; x += 48) {
+      // Semi-transparent dark conveyor highway frame
+      ctx.fillStyle = 'rgba(18, 13, 32, 0.78)';
+      ctx.beginPath();
+      ctx.roundRect(startX - 8, topY - 6, maxBoardW + 16, boardH + 64, 18);
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(255, 209, 102, 0.45)';
+      ctx.stroke();
+
+      // Draw each vertical lane track + scrolling conveyor slats
+      for (let i = 0; i < laneCount; i++) {
+        const lx = startX + i * laneW;
+        const cx = getLaneCenterX(i, layout);
+        const color = LANE_COLORS[i % LANE_COLORS.length];
+
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.14)';
+        ctx.fillRect(lx, topY, laneW, boardH);
+
+        if (laneFlashes[i] > 0) {
+          ctx.fillStyle = `rgba(255, 255, 255, ${laneFlashes[i] * 1.4})`;
+          ctx.fillRect(lx, topY, laneW, boardH);
+        }
+
+        // Scrolling horizontal belt slats moving top -> bottom
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.11)';
+        ctx.lineWidth = 2;
+        for (let y = topY + beltOffset; y < hitLineY; y += 44) {
+          ctx.beginPath();
+          ctx.moveTo(lx + 8, y);
+          ctx.lineTo(lx + laneW - 8, y);
+          ctx.stroke();
+        }
+
+        // Lane divider rail
+        if (i > 0) {
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(lx, topY);
+          ctx.lineTo(lx, hitLineY);
+          ctx.stroke();
+        }
+
+        // Colored target ring at bottom of each lane
+        const ringR = Math.min(28, laneW * 0.32);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
         ctx.beginPath();
-        ctx.arc(x, beltY + 17, 8, 0, Math.PI * 2);
+        ctx.arc(cx, hitLineY, ringR, 0, Math.PI * 2);
         ctx.fill();
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = color;
+        ctx.stroke();
       }
 
-      drawSprite('sleigh', sleighX + 18, beltY - 14, 96, 68);
+      // Bottom Sleigh Loading Bay Bar
+      ctx.fillStyle = 'rgba(158, 42, 43, 0.85)';
+      ctx.beginPath();
+      ctx.roundRect(startX - 4, hitLineY + 18, maxBoardW + 8, 36, 12);
+      ctx.fill();
 
+      drawSprite('sleigh', W * 0.5, hitLineY + 34, 62, 36);
+
+      // Falling Toys / Stars / Bombs
+      const spriteSize = Math.min(68, laneW * 0.72);
       for (const it of items) {
-        const bounce = Math.abs(Math.sin(it.wobble)) * 4;
-        drawSprite(it.spriteKey, it.x, it.y - bounce, 68, 54);
+        const cx = getLaneCenterX(it.lane, layout);
+        const sway = Math.sin(it.wobble) * 3;
+        drawSprite(it.spriteKey, cx + sway, it.y, spriteSize, spriteSize * 0.78);
       }
 
-      ctx.font = 'bold 20px sans-serif';
+      // Floating Score / Smash Popups
+      ctx.font = 'bold 19px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.lineWidth = 4;
-      ctx.strokeStyle = 'rgba(18, 11, 30, 0.85)';
+      ctx.strokeStyle = 'rgba(18, 11, 30, 0.9)';
       for (const p of particles) {
         ctx.globalAlpha = Math.max(0, p.life / 0.75);
         ctx.strokeText(p.text, p.x, p.y);
