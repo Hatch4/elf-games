@@ -303,13 +303,13 @@ const GAMES = [
         ready: true
     },
     {
-        id: "gingerbread-smash",
-        token: "gingerbread",
-        tokenLabel: "🍪 Gingerbread Trophy",
-        title: "4. Gingerbread Smash",
-        desc: "Tap gingerbread cookies as they pop out of bakery ovens—watch out for burnt ones!",
-        folder: "./gingerbread-smash/",
-        ready: false
+        id: "toy-factory",
+        token: "toy",
+        tokenLabel: "🚂 Toy Trophy",
+        title: "4. Toy Factory Sort",
+        desc: "Pack good toys down the conveyor belt into Santa's sleigh—smash Grinch bombs before they reach the chute!",
+        folder: "./toy-factory/",
+        ready: true
     },
     {
         id: "chimney-drop",
@@ -368,6 +368,19 @@ const GAMES = [
     }
 ];
 
+// Kept in reserve for expansion past 10 games (#11+)
+const RESERVED_GAMES = [
+    {
+        id: "gingerbread-smash",
+        token: "gingerbread",
+        tokenLabel: "🍪 Gingerbread Trophy",
+        title: "11. Gingerbread Smash",
+        desc: "Tap gingerbread cookies as they pop out of bakery ovens—watch out for burnt ones!",
+        folder: "./gingerbread-smash/",
+        ready: false
+    }
+];
+
 const STORAGE_KEY = "elfMagicProgress";
 let testMode = false;
 
@@ -394,7 +407,7 @@ function checkUrlToken(){
     if(!scannedToken) return;
 
     const cleanToken = scannedToken.toLowerCase().trim();
-    const matchedGame = GAMES.find(g => g.token === cleanToken);
+    const matchedGame = [...GAMES, ...RESERVED_GAMES].find(g => g.token === cleanToken);
 
     if(matchedGame){
         const progress = getProgress();
@@ -430,7 +443,8 @@ function renderHub(){
     let totalStars = 0;
     Object.values(progress.stars).forEach(s => totalStars += Number(s || 0));
 
-    const unlockedCount = progress.unlockedTokens.length;
+    const activeTokens = GAMES.map(g => g.token);
+    const unlockedCount = progress.unlockedTokens.filter(t => activeTokens.includes(t)).length;
     document.getElementById("trophyCount").textContent = unlockedCount;
     document.getElementById("starCount").textContent = totalStars;
     document.getElementById("magicBar").style.width = `${(unlockedCount / GAMES.length) * 100}%`;
@@ -486,6 +500,5 @@ function resetProgress(){
 checkUrlToken();
 renderHub();
 </script>
-
 </body>
 </html>
