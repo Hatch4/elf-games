@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+<!DOCTYPE html><!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -153,7 +153,7 @@
   </div>
 
   <script>
-   // =========================================================
+    // =========================================================
     // 1. SHARED TROPHY & URL TOKEN INTEGRATION
     // =========================================================
     const GAME_ID = 'toy-factory';
@@ -162,7 +162,6 @@
     if (window.ElfProgress) {
       ElfProgress.init(GAME_ID, TROPHY_KEY);
     }
-    })();
 
     // =========================================================
     // 2. BACKGROUND & SPRITE PRELOADER WITH EMOJI FALLBACKS
@@ -212,7 +211,6 @@
         const dy = (H - dh) * 0.5;
         ctx.drawImage(bgImg, dx, dy, dw, dh);
       } else {
-        // Fallback gradient & string lights if workshop_bg.webp is missing
         const grad = ctx.createLinearGradient(0, 0, 0, H);
         grad.addColorStop(0, '#241438');
         grad.addColorStop(1, '#3b1d4a');
@@ -404,7 +402,6 @@
       particles.push({ x, y, text, color, life: 0.75, vy: -70 });
     }
 
-    // Touch / Click Handler
     function handleTap(clientX, clientY) {
       if (!gameRunning) return;
       initAudio();
@@ -426,7 +423,6 @@
             updateHUD();
             checkWin();
           } else {
-            // Tapped a good toy off the belt by mistake
             sfxExplosion();
             lives--;
             addBurst(it.x, it.y - 20, 'OOPS! Good Toy!', '#ff6b6b');
@@ -450,7 +446,6 @@
         stopMusic();
         sfxWin();
 
-        // Map difficulty to your [1, 2, 3] star thresholds
         const starScore = currentDiff === 'hard' ? 30 : currentDiff === 'medium' ? 20 : 10;
         const starsEarned = window.ElfProgress
           ? ElfProgress.awardStars(GAME_ID, starScore, [10, 20, 30])
@@ -525,10 +520,8 @@
     }
 
     function draw(beltY, sleighX) {
-      // Workshop background (workshop_bg.webp with fallback)
       drawWorkshopBackground();
 
-      // Conveyor Belt Beam with subtle drop shadow
       ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
       ctx.fillRect(0, beltY + 32, W - 50, 8);
       ctx.fillStyle = '#4a4e69';
@@ -536,7 +529,6 @@
       ctx.fillStyle = '#22223b';
       ctx.fillRect(0, beltY + 6, W - 55, 22);
 
-      // Moving Belt Rollers
       ctx.fillStyle = '#9a8c98';
       for (let x = -48 + beltOffset; x < W - 65; x += 48) {
         ctx.beginPath();
@@ -544,16 +536,13 @@
         ctx.fill();
       }
 
-      // Santa's Sleigh Chute on Right (192x192 PNG drawn at 96x96)
       drawSprite('sleigh', sleighX + 18, beltY - 14, 96, 68);
 
-      // Items on Belt (128x128 PNGs drawn at 68x68)
       for (const it of items) {
         const bounce = Math.abs(Math.sin(it.wobble)) * 4;
         drawSprite(it.spriteKey, it.x, it.y - bounce, 68, 54);
       }
 
-      // Floating Score / Smash Popups (with dark outline for contrast on wood background)
       ctx.font = 'bold 20px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
