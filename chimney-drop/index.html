@@ -1,0 +1,1010 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>5. Santa Chimney Drop — Elf Games</title>
+<script src="../shared/progress.js?v=2"></script>
+<style>
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+  }
+
+  body {
+    background: #0c1930;
+    color: #fff;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    overflow: hidden;
+  }
+
+  #gameWrapper {
+    position: relative;
+    width: 100vw;
+    max-width: 540px;
+    height: 100vh;
+    max-height: 860px;
+    background: #102442;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+    overflow: hidden;
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+  }
+
+  .hud {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  .hud-pill {
+    background: rgba(13, 27, 51, 0.85);
+    border: 2px solid rgba(255, 255, 255, 0.25);
+    border-radius: 999px;
+    padding: 6px 12px;
+    font-weight: bold;
+    font-size: 0.92rem;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+    white-space: nowrap;
+  }
+
+  .hub-link {
+    pointer-events: auto;
+    text-decoration: none;
+    color: #fff;
+    background: rgba(229, 57, 53, 0.92);
+    border: 2px solid #ffcdd2;
+    border-radius: 999px;
+    padding: 6px 12px;
+    font-weight: bold;
+    font-size: 0.85rem;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+  }
+
+  .overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(10, 21, 42, 0.9);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    text-align: center;
+    z-index: 20;
+  }
+
+  .hidden {
+    display: none !important;
+  }
+
+  .overlay h1 {
+    font-size: 2.05rem;
+    margin-bottom: 8px;
+    text-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
+  }
+
+  .overlay p {
+    font-size: 1rem;
+    line-height: 1.45;
+    color: #dbeafe;
+    max-width: 400px;
+    margin-bottom: 16px;
+  }
+
+  .best-pill {
+    background: rgba(255, 213, 79, 0.16);
+    border: 2px solid #ffd54f;
+    color: #ffd54f;
+    padding: 8px 18px;
+    border-radius: 999px;
+    font-weight: bold;
+    font-size: 1rem;
+    margin-bottom: 16px;
+  }
+
+  .legend {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+    font-size: 0.88rem;
+    background: rgba(255, 255, 255, 0.08);
+    padding: 10px 14px;
+    border-radius: 14px;
+  }
+
+  .diff-group {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .diff-btn {
+    background: rgba(255, 255, 255, 0.12);
+    border: 2px solid rgba(255, 255, 255, 0.35);
+    color: #fff;
+    padding: 10px 16px;
+    border-radius: 14px;
+    font-weight: bold;
+    font-size: 0.95rem;
+    cursor: pointer;
+    transition: transform 0.15s, background 0.15s, border-color 0.15s;
+  }
+
+  .diff-btn.active {
+    background: #ffb300;
+    color: #1b263b;
+    border-color: #fff8e1;
+    transform: scale(1.05);
+  }
+
+  .action-btn {
+    background: linear-gradient(180deg, #43a047 0%, #2e7d32 100%);
+    color: #fff;
+    border: 3px solid #a5d6a7;
+    border-radius: 18px;
+    padding: 14px 34px;
+    font-size: 1.25rem;
+    font-weight: bold;
+    cursor: pointer;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+    margin-bottom: 12px;
+  }
+
+  .action-btn:active {
+    transform: scale(0.96);
+  }
+
+  .secondary-btn {
+    display: inline-block;
+    text-decoration: none;
+    color: #fff;
+    background: rgba(255, 255, 255, 0.15);
+    border: 2px solid rgba(255, 255, 255, 0.35);
+    border-radius: 14px;
+    padding: 10px 22px;
+    font-weight: bold;
+    font-size: 0.95rem;
+  }
+
+  .stars-display {
+    font-size: 2.2rem;
+    margin: 6px 0;
+    letter-spacing: 6px;
+  }
+
+  .new-best-badge {
+    background: linear-gradient(90deg, #ff6f00, #ffd54f, #ff6f00);
+    color: #1b263b;
+    font-weight: 900;
+    padding: 6px 16px;
+    border-radius: 999px;
+    font-size: 0.95rem;
+    margin-bottom: 8px;
+    animation: pulseBadge 0.8s infinite alternate;
+  }
+
+  @keyframes pulseBadge {
+    from { transform: scale(0.97); }
+    to { transform: scale(1.05); }
+  }
+</style>
+</head>
+<body>
+
+<div id="gameWrapper">
+  <div class="hud">
+    <a class="hub-link" href="../">⬅ Hub</a>
+    <div class="hud-pill">🏠 <span id="scoreVal">0</span></div>
+    <div class="hud-pill">⚡ Lv <span id="speedVal">1</span></div>
+    <div class="hud-pill" id="livesVal">❤️❤️❤️</div>
+  </div>
+
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Start Screen -->
+  <div class="overlay" id="startOverlay">
+    <h1>🏠 Santa Chimney Drop</h1>
+    <p>Tap anywhere to drop presents from Santa's sleigh straight down the chimneys! Hit the moving bonus star on the way down for extra points.</p>
+    <div class="best-pill" id="startBestText">🏆 Best Score (EASY): 0</div>
+    <div class="legend">
+      <span>🧱 Chimney: +1</span>
+      <span>⭐ Moving Star: +3</span>
+      <span>⛈️ Storm Cloud (Hard): -1 ❤️</span>
+    </div>
+    <div class="diff-group">
+      <button class="diff-btn active" data-diff="easy">Easy (Wide)</button>
+      <button class="diff-btn" data-diff="medium">Medium</button>
+      <button class="diff-btn" data-diff="hard">Hard (Storms)</button>
+    </div>
+    <button class="action-btn" id="startBtn">Launch Sleigh</button>
+    <a class="secondary-btn" href="../">⬅ Back to Trophy Hub</a>
+  </div>
+
+  <!-- Game Over Screen -->
+  <div class="overlay hidden" id="endOverlay">
+    <h1>Sleigh Run Complete!</h1>
+    <div class="new-best-badge hidden" id="newBestBadge">🎉 NEW PERSONAL BEST! 🎉</div>
+    <div class="stars-display" id="starsDisplay">⭐⭐⭐</div>
+    <p id="endStats">Score: 0 • Best: 0 • Max Speed: Lv 1</p>
+    <div class="diff-group">
+      <button class="diff-btn active" data-diff="easy">Easy (Wide)</button>
+      <button class="diff-btn" data-diff="medium">Medium</button>
+      <button class="diff-btn" data-diff="hard">Hard (Storms)</button>
+    </div>
+    <button class="action-btn" id="restartBtn">Play Again</button>
+    <a class="secondary-btn" href="../">⬅ Back to Trophy Hub</a>
+  </div>
+</div>
+
+<script>
+const GAME_ID = "chimney-drop";
+const TROPHY_KEY = "chimney";
+const BEST_STORAGE_KEY = "chimneyDropBestScores";
+
+if (typeof ElfProgress !== "undefined") {
+  ElfProgress.init(GAME_ID, TROPHY_KEY);
+}
+
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+const wrapper = document.getElementById("gameWrapper");
+
+const scoreEl = document.getElementById("scoreVal");
+const speedEl = document.getElementById("speedVal");
+const livesEl = document.getElementById("livesVal");
+const startBestText = document.getElementById("startBestText");
+const startOverlay = document.getElementById("startOverlay");
+const endOverlay = document.getElementById("endOverlay");
+const newBestBadge = document.getElementById("newBestBadge");
+const starsDisplay = document.getElementById("starsDisplay");
+const endStats = document.getElementById("endStats");
+
+// Web Audio synthesizer
+let audioCtx = null;
+function initAudio() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  if (audioCtx.state === "suspended") {
+    audioCtx.resume();
+  }
+}
+
+function playTone(freq, type, duration, gainVal = 0.14, slideTo = null) {
+  if (!audioCtx) return;
+  const now = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, now);
+  if (slideTo) {
+    osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+  }
+  gain.gain.setValueAtTime(gainVal, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start(now);
+  osc.stop(now + duration);
+}
+
+function sfxDrop() {
+  playTone(580, "sine", 0.16, 0.12, 240);
+}
+
+function sfxScore() {
+  playTone(523.25, "triangle", 0.12, 0.16, 783.99);
+}
+
+function sfxStarBonus() {
+  playTone(659.25, "sine", 0.12, 0.16, 1046.5);
+  setTimeout(() => playTone(1046.5, "triangle", 0.2, 0.15, 1318.5), 75);
+}
+
+function sfxSpeedUp() {
+  playTone(440, "triangle", 0.1, 0.12);
+  setTimeout(() => playTone(554.37, "triangle", 0.1, 0.12), 80);
+  setTimeout(() => playTone(659.25, "triangle", 0.16, 0.14), 160);
+}
+
+function sfxMiss() {
+  playTone(185, "sawtooth", 0.28, 0.17, 65);
+}
+
+const DIFFICULTIES = {
+  easy:   { lives: 5, baseSleighSpeed: 165, maxSleighSpeed: 520, chimneyWidth: 86, dropGravity: 680, maxActiveGifts: 2, hasClouds: false },
+  medium: { lives: 3, baseSleighSpeed: 215, maxSleighSpeed: 620, chimneyWidth: 70, dropGravity: 760, maxActiveGifts: 2, hasClouds: false },
+  hard:   { lives: 3, baseSleighSpeed: 255, maxSleighSpeed: 720, chimneyWidth: 62, dropGravity: 840, maxActiveGifts: 1, hasClouds: true }
+};
+
+let currentDiff = "easy";
+let gameState = "start";
+let score = 0;
+let deliveries = 0;
+let combo = 0;
+let lives = 3;
+let speedLevel = 1;
+let lastTime = 0;
+let shakeTimer = 0;
+
+let sleigh = { x: 120, y: 125, dir: 1, bob: 0 };
+let chimney = { x: 200, y: 650, w: 80, h: 95, moveDir: 0 };
+let bonusStar = null;
+let stormCloud = null;
+let gifts = [];
+let particles = [];
+let popups = [];
+let starsBg = [];
+let snowflakes = [];
+
+const GIFT_COLORS = [
+  { box: "#e53935", ribbon: "#ffd54f" },
+  { box: "#1e88e5", ribbon: "#ffffff" },
+  { box: "#43a047", ribbon: "#ff5252" },
+  { box: "#8e24aa", ribbon: "#ffd54f" }
+];
+
+function getBestScores() {
+  try {
+    return JSON.parse(localStorage.getItem(BEST_STORAGE_KEY)) || { easy: 0, medium: 0, hard: 0 };
+  } catch (e) {
+    return { easy: 0, medium: 0, hard: 0 };
+  }
+}
+
+function saveBestScore(diff, newScore) {
+  const bests = getBestScores();
+  const prev = bests[diff] || 0;
+  if (newScore > prev) {
+    bests[diff] = newScore;
+    localStorage.setItem(BEST_STORAGE_KEY, JSON.stringify(bests));
+    return { best: newScore, isNew: true };
+  }
+  return { best: prev, isNew: false };
+}
+
+function refreshBestLabels() {
+  const bests = getBestScores();
+  const bestForDiff = bests[currentDiff] || 0;
+  startBestText.textContent = `🏆 Best Score (${currentDiff.toUpperCase()}): ${bestForDiff}`;
+  if (gameState === "gameover") {
+    endStats.textContent = `Score: ${score}  •  Best (${currentDiff.toUpperCase()}): ${bestForDiff}  •  Max Speed: Lv ${speedLevel}`;
+  }
+}
+
+function setDifficulty(diff) {
+  currentDiff = diff;
+  document.querySelectorAll(".diff-btn").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.diff === diff);
+  });
+  refreshBestLabels();
+}
+
+function initBackdrop() {
+  const width = wrapper.clientWidth || 400;
+  const height = wrapper.clientHeight || 720;
+  starsBg = Array.from({ length: 38 }, () => ({
+    x: Math.random() * width,
+    y: Math.random() * (height * 0.65),
+    r: 1 + Math.random() * 2,
+    twinkle: Math.random() * Math.PI * 2
+  }));
+  snowflakes = Array.from({ length: 30 }, () => ({
+    x: Math.random() * width,
+    y: Math.random() * height,
+    r: 1.5 + Math.random() * 2.5,
+    speed: 25 + Math.random() * 45,
+    drift: Math.random() * Math.PI * 2
+  }));
+}
+
+function resizeCanvas() {
+  const rect = wrapper.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  initBackdrop();
+}
+window.addEventListener("resize", resizeCanvas);
+resizeCanvas();
+
+document.querySelectorAll(".diff-btn").forEach(btn => {
+  btn.addEventListener("click", () => setDifficulty(btn.dataset.diff));
+});
+refreshBestLabels();
+
+function getCurrentSleighSpeed() {
+  const cfg = DIFFICULTIES[currentDiff];
+  return Math.min(cfg.maxSleighSpeed, cfg.baseSleighSpeed * (1 + deliveries * 0.032));
+}
+
+function updateHud() {
+  scoreEl.textContent = score;
+  speedEl.textContent = speedLevel;
+  livesEl.textContent = lives > 0 ? "❤️".repeat(lives) : "💔";
+}
+
+function addPopup(x, y, text, color) {
+  popups.push({ x, y, text, color, life: 0.9, maxLife: 0.9 });
+}
+
+function burstParticles(x, y, color, count = 16) {
+  for (let i = 0; i < count; i++) {
+    const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+    const speed = 80 + Math.random() * 190;
+    particles.push({
+      x,
+      y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 60,
+      radius: 3.5 + Math.random() * 4,
+      color,
+      life: 0.45 + Math.random() * 0.25,
+      maxLife: 0.7
+    });
+  }
+}
+
+function spawnNextChimney() {
+  const width = wrapper.clientWidth;
+  const height = wrapper.clientHeight;
+  const cfg = DIFFICULTIES[currentDiff];
+
+  const margin = 52;
+  const minW = Math.max(48, cfg.chimneyWidth - Math.min(14, deliveries * 0.5));
+  const newW = Math.round(minW);
+  const newH = 85 + Math.floor(Math.random() * 45);
+  const newX = margin + Math.random() * Math.max(40, width - margin * 2 - newW);
+
+  let moveDir = 0;
+  if (speedLevel >= 3 && Math.random() < 0.45) {
+    moveDir = Math.random() < 0.5 ? 1 : -1;
+  }
+
+  chimney = {
+    x: newX,
+    y: height - 95 - newH,
+    w: newW,
+    h: newH,
+    moveDir
+  };
+
+  // Moving bonus star patrolling mid-air (~45% chance per round)
+  if (Math.random() < 0.45) {
+    const starY = Math.round(sleigh.y + (chimney.y - sleigh.y) * 0.36);
+    bonusStar = {
+      x: width * (0.2 + Math.random() * 0.6),
+      y: starY,
+      r: 20,
+      dir: Math.random() < 0.5 ? 1 : -1,
+      speed: 95 + speedLevel * 14,
+      spin: 0
+    };
+  } else {
+    bonusStar = null;
+  }
+
+  // Hard mode: Mid-air storm cloud patrolling horizontally below the star lane
+  if (cfg.hasClouds) {
+    const cloudY = Math.round(sleigh.y + (chimney.y - sleigh.y) * 0.64);
+    stormCloud = {
+      x: width * (0.25 + Math.random() * 0.5),
+      y: cloudY,
+      w: 76,
+      h: 34,
+      dir: bonusStar ? -bonusStar.dir : (Math.random() < 0.5 ? 1 : -1),
+      speed: 110 + speedLevel * 18
+    };
+  } else {
+    stormCloud = null;
+  }
+}
+
+function startGame() {
+  initAudio();
+  const cfg = DIFFICULTIES[currentDiff];
+  const width = wrapper.clientWidth;
+
+  score = 0;
+  deliveries = 0;
+  combo = 0;
+  lives = cfg.lives;
+  speedLevel = 1;
+  shakeTimer = 0;
+  gifts = [];
+  particles = [];
+  popups = [];
+
+  sleigh = { x: width * 0.25, y: 126, dir: 1, bob: 0 };
+  spawnNextChimney();
+  updateHud();
+
+  startOverlay.classList.add("hidden");
+  endOverlay.classList.add("hidden");
+  gameState = "playing";
+  lastTime = performance.now();
+  requestAnimationFrame(gameLoop);
+}
+
+function endGame() {
+  gameState = "gameover";
+  const { best, isNew } = saveBestScore(currentDiff, score);
+  refreshBestLabels();
+
+  const starsEarned = typeof ElfProgress !== "undefined"
+    ? ElfProgress.awardStars(GAME_ID, score, [12, 28, 50])
+    : (score >= 50 ? 3 : score >= 28 ? 2 : 1);
+
+  newBestBadge.classList.toggle("hidden", !isNew || score === 0);
+  starsDisplay.textContent = "⭐".repeat(starsEarned) + "☆".repeat(3 - starsEarned);
+  endStats.textContent = `Score: ${score}  •  Best (${currentDiff.toUpperCase()}): ${best}  •  Max Speed: Lv ${speedLevel}`;
+  endOverlay.classList.remove("hidden");
+}
+
+function dropGift() {
+  if (gameState !== "playing") return;
+  initAudio();
+
+  const cfg = DIFFICULTIES[currentDiff];
+  if (gifts.length >= cfg.maxActiveGifts) return;
+
+  const palette = GIFT_COLORS[Math.floor(Math.random() * GIFT_COLORS.length)];
+  gifts.push({
+    x: sleigh.x,
+    y: sleigh.y + 22,
+    vy: 140,
+    size: 26,
+    rot: 0,
+    rotSpeed: (Math.random() - 0.5) * 3,
+    box: palette.box,
+    ribbon: palette.ribbon
+  });
+  sfxDrop();
+}
+
+canvas.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  dropGift();
+});
+
+document.getElementById("startBtn").addEventListener("click", startGame);
+document.getElementById("restartBtn").addEventListener("click", startGame);
+
+function update(dt) {
+  const width = wrapper.clientWidth;
+  const height = wrapper.clientHeight;
+  const cfg = DIFFICULTIES[currentDiff];
+
+  if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - dt);
+
+  starsBg.forEach(s => { s.twinkle += dt * 3; });
+  snowflakes.forEach(f => {
+    f.y += f.speed * dt;
+    f.drift += dt * 2;
+    f.x += Math.sin(f.drift) * 14 * dt;
+    if (f.y > height) {
+      f.y = -5;
+      f.x = Math.random() * width;
+    }
+  });
+
+  // Move Santa's sleigh back and forth
+  const sleighSpeed = getCurrentSleighSpeed();
+  sleigh.x += sleigh.dir * sleighSpeed * dt;
+  sleigh.bob += dt * 6;
+  const sidePad = 56;
+  if (sleigh.x >= width - sidePad) {
+    sleigh.x = width - sidePad;
+    sleigh.dir = -1;
+  } else if (sleigh.x <= sidePad) {
+    sleigh.x = sidePad;
+    sleigh.dir = 1;
+  }
+
+  // Move mid-air bonus star back and forth
+  if (bonusStar) {
+    bonusStar.x += bonusStar.dir * bonusStar.speed * dt;
+    bonusStar.spin += dt * 4;
+    if (bonusStar.x >= width - 44) {
+      bonusStar.x = width - 44;
+      bonusStar.dir = -1;
+    } else if (bonusStar.x <= 44) {
+      bonusStar.x = 44;
+      bonusStar.dir = 1;
+    }
+  }
+
+  // Move mid-air storm cloud on Hard
+  if (stormCloud) {
+    stormCloud.x += stormCloud.dir * stormCloud.speed * dt;
+    const cloudHalf = stormCloud.w * 0.5;
+    if (stormCloud.x >= width - 40 - cloudHalf) {
+      stormCloud.x = width - 40 - cloudHalf;
+      stormCloud.dir = -1;
+    } else if (stormCloud.x <= 40 + cloudHalf) {
+      stormCloud.x = 40 + cloudHalf;
+      stormCloud.dir = 1;
+    }
+  }
+
+  // Optional sliding chimney at higher levels
+  if (chimney.moveDir !== 0) {
+    const slideSpeed = 45 + speedLevel * 8;
+    chimney.x += chimney.moveDir * slideSpeed * dt;
+    if (chimney.x <= 34) {
+      chimney.x = 34;
+      chimney.moveDir = 1;
+    } else if (chimney.x + chimney.w >= width - 34) {
+      chimney.x = width - 34 - chimney.w;
+      chimney.moveDir = -1;
+    }
+  }
+
+  // Update falling presents
+  for (let i = gifts.length - 1; i >= 0; i--) {
+    const g = gifts[i];
+    g.vy += cfg.dropGravity * dt;
+    g.y += g.vy * dt;
+    g.rot += g.rotSpeed * dt;
+
+    // Collect mid-air bonus star without stopping the gift's drop
+    if (bonusStar) {
+      const dx = g.x - bonusStar.x;
+      const dy = g.y - bonusStar.y;
+      if (Math.hypot(dx, dy) < bonusStar.r + g.size * 0.45) {
+        score += 3;
+        sfxStarBonus();
+        burstParticles(bonusStar.x, bonusStar.y, "#ffd54f", 20);
+        addPopup(bonusStar.x, bonusStar.y - 14, "+3 ⭐ STAR!", "#ffd54f");
+        bonusStar = null;
+        updateHud();
+      }
+    }
+
+    // Check mid-air storm cloud obstacle on Hard mode
+    if (stormCloud) {
+      const hitCloudX = Math.abs(g.x - stormCloud.x) < (stormCloud.w * 0.46 + g.size * 0.35);
+      const hitCloudY = Math.abs(g.y - stormCloud.y) < (stormCloud.h * 0.45 + g.size * 0.35);
+      if (hitCloudX && hitCloudY) {
+        gifts.splice(i, 1);
+        combo = 0;
+        lives--;
+        shakeTimer = 0.25;
+        sfxMiss();
+        burstParticles(g.x, g.y, "#ffd54f", 16);
+        addPopup(g.x, g.y - 12, "⚡ ZAPPED! -1 ❤️", "#ff5252");
+        updateHud();
+        if (lives <= 0) {
+          endGame();
+          return;
+        }
+        continue;
+      }
+    }
+
+    // Check chimney opening
+    const openingLeft = chimney.x + 4;
+    const openingRight = chimney.x + chimney.w - 4;
+    const withinX = g.x >= openingLeft && g.x <= openingRight;
+    const reachedTop = g.y + g.size * 0.45 >= chimney.y && g.y - g.size * 0.45 <= chimney.y + 24;
+
+    if (withinX && reachedTop) {
+      gifts.splice(i, 1);
+      deliveries++;
+      combo++;
+
+      const comboBonus = combo >= 3 ? 1 : 0;
+      const earned = 1 + comboBonus;
+      score += earned;
+
+      const newSpeedLevel = Math.floor(deliveries / 5) + 1;
+      if (newSpeedLevel > speedLevel) {
+        speedLevel = newSpeedLevel;
+        sfxSpeedUp();
+        addPopup(width / 2, 185, `⚡ SPEED UP! LEVEL ${speedLevel}`, "#ffd54f");
+      } else {
+        sfxScore();
+      }
+
+      burstParticles(chimney.x + chimney.w / 2, chimney.y, "#69f0ae", 14);
+
+      const label = combo >= 3 ? `+${earned} 🔥 (${combo}x)` : "+1 🎁";
+      addPopup(chimney.x + chimney.w / 2, chimney.y - 14, label, "#69f0ae");
+
+      spawnNextChimney();
+      updateHud();
+      continue;
+    }
+
+    // Missed onto snowy rooftop
+    if (g.y + g.size * 0.5 >= height - 95) {
+      gifts.splice(i, 1);
+      combo = 0;
+      lives--;
+      shakeTimer = 0.22;
+      sfxMiss();
+      burstParticles(g.x, height - 95, "#e1f5fe", 14);
+      addPopup(g.x, height - 115, "MISSED! -1 ❤️", "#ff8a80");
+      updateHud();
+      if (lives <= 0) {
+        endGame();
+        return;
+      }
+    }
+  }
+
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vy += 280 * dt;
+    p.life -= dt;
+    if (p.life <= 0) particles.splice(i, 1);
+  }
+
+  for (let i = popups.length - 1; i >= 0; i--) {
+    const pop = popups[i];
+    pop.y -= 52 * dt;
+    pop.life -= dt;
+    if (pop.life <= 0) popups.splice(i, 1);
+  }
+}
+
+function drawSleigh(x, y, dir) {
+  ctx.save();
+  ctx.translate(x, y + Math.sin(sleigh.bob) * 3.5);
+  ctx.scale(dir, 1);
+
+  ctx.strokeStyle = "#ffd54f";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(-36, 18);
+  ctx.lineTo(34, 18);
+  ctx.quadraticCurveTo(46, 18, 44, 6);
+  ctx.stroke();
+
+  ctx.fillStyle = "#d32f2f";
+  ctx.beginPath();
+  ctx.roundRect(-34, -6, 66, 22, 8);
+  ctx.fill();
+  ctx.strokeStyle = "#ffcdd2";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.font = "28px Arial";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("🎅", 6, -14);
+  ctx.font = "22px Arial";
+  ctx.fillText("🎁", -16, -12);
+
+  ctx.restore();
+}
+
+function drawBonusStar(star) {
+  ctx.save();
+  ctx.translate(star.x, star.y);
+
+  // Soft golden aura
+  const pulse = 22 + Math.sin(star.spin * 1.5) * 4;
+  ctx.fillStyle = "rgba(255, 213, 79, 0.24)";
+  ctx.beginPath();
+  ctx.arc(0, 0, pulse, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.rotate(Math.sin(star.spin) * 0.25);
+  ctx.font = "30px Arial";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("⭐", 0, 1);
+
+  ctx.restore();
+}
+
+function drawStormCloud(cloud) {
+  ctx.save();
+  ctx.translate(cloud.x, cloud.y);
+
+  ctx.fillStyle = "#37474f";
+  ctx.strokeStyle = "#90a4ae";
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.arc(-20, 2, 16, 0, Math.PI * 2);
+  ctx.arc(0, -4, 20, 0, Math.PI * 2);
+  ctx.arc(20, 2, 16, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.font = "20px Arial";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("⚡", 0, 2);
+
+  ctx.restore();
+}
+
+function drawChimney() {
+  const { x, y, w, h } = chimney;
+
+  ctx.fillStyle = "#b71c1c";
+  ctx.fillRect(x + 6, y + 14, w - 12, h - 14);
+
+  ctx.strokeStyle = "#7f0000";
+  ctx.lineWidth = 2;
+  for (let row = y + 28; row < y + h - 6; row += 16) {
+    ctx.beginPath();
+    ctx.moveTo(x + 6, row);
+    ctx.lineTo(x + w - 6, row);
+    ctx.stroke();
+  }
+
+  ctx.fillStyle = "#d32f2f";
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, 18, 5);
+  ctx.fill();
+  ctx.strokeStyle = "#ffcdd2";
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+
+  ctx.fillStyle = "#1a0e0e";
+  ctx.fillRect(x + 8, y + 3, w - 16, 7);
+}
+
+function draw() {
+  const width = wrapper.clientWidth;
+  const height = wrapper.clientHeight;
+
+  ctx.save();
+  if (shakeTimer > 0) {
+    const mag = 7 * (shakeTimer / 0.25);
+    ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+  }
+
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
+  skyGrad.addColorStop(0, "#09152b");
+  skyGrad.addColorStop(0.65, "#15325b");
+  skyGrad.addColorStop(1, "#1e4477");
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, width, height);
+
+  ctx.fillStyle = "rgba(255, 249, 196, 0.9)";
+  ctx.beginPath();
+  ctx.arc(width - 68, 86, 26, 0, Math.PI * 2);
+  ctx.fill();
+
+  starsBg.forEach(s => {
+    ctx.globalAlpha = 0.45 + 0.55 * Math.abs(Math.sin(s.twinkle));
+    ctx.fillStyle = "#fffde7";
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+
+  ctx.fillStyle = "rgba(255, 255, 255, 0.75)";
+  snowflakes.forEach(f => {
+    ctx.beginPath();
+    ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  const roofY = height - 95;
+  ctx.fillStyle = "#263238";
+  ctx.fillRect(0, roofY, width, 95);
+
+  ctx.fillStyle = "#ffd54f";
+  for (let wx = 34; wx < width - 45; wx += 95) {
+    ctx.beginPath();
+    ctx.roundRect(wx, roofY + 26, 34, 42, 6);
+    ctx.fill();
+    ctx.strokeStyle = "#5d4037";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  }
+
+  ctx.fillStyle = "#f5faff";
+  ctx.beginPath();
+  ctx.roundRect(-6, roofY - 10, width + 12, 22, 11);
+  ctx.fill();
+
+  drawChimney();
+
+  if (bonusStar) {
+    drawBonusStar(bonusStar);
+  }
+
+  if (stormCloud) {
+    drawStormCloud(stormCloud);
+  }
+
+  drawSleigh(sleigh.x, sleigh.y, sleigh.dir);
+
+  gifts.forEach(g => {
+    ctx.save();
+    ctx.translate(g.x, g.y);
+    ctx.rotate(g.rot);
+
+    ctx.fillStyle = g.box;
+    ctx.beginPath();
+    ctx.roundRect(-g.size / 2, -g.size / 2, g.size, g.size, 5);
+    ctx.fill();
+
+    ctx.fillStyle = g.ribbon;
+    ctx.fillRect(-3, -g.size / 2, 6, g.size);
+    ctx.fillRect(-g.size / 2, -3, g.size, 6);
+
+    ctx.restore();
+  });
+
+  particles.forEach(p => {
+    ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+
+  popups.forEach(pop => {
+    ctx.globalAlpha = Math.max(0, pop.life / pop.maxLife);
+    ctx.font = "bold 18px 'Segoe UI', Arial, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillStyle = pop.color;
+    ctx.strokeStyle = "rgba(0, 0, 0, 0.78)";
+    ctx.lineWidth = 4;
+    ctx.strokeText(pop.text, pop.x, pop.y);
+    ctx.fillText(pop.text, pop.x, pop.y);
+  });
+  ctx.globalAlpha = 1;
+
+  ctx.restore();
+}
+
+function gameLoop(timestamp) {
+  if (gameState !== "playing") return;
+  const dt = Math.min((timestamp - lastTime) / 1000, 0.05);
+  lastTime = timestamp;
+
+  update(dt);
+  if (gameState === "playing") {
+    draw();
+    requestAnimationFrame(gameLoop);
+  }
+}
+
+draw();
+</script>
+</body>
+</html>
