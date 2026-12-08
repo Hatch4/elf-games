@@ -253,10 +253,10 @@
   <!-- Start Screen -->
   <div class="overlay" id="startOverlay">
     <h1>⛄ Snowman Builder</h1>
-    <p>Stack 45 snowballs from giant base to tiny top! Each ball tapers smaller as you climb into the clouds—reach Tier 45 to crown your Mega-Snowman with a Top Hat!</p>
+    <p>Stack 45 wacky snowman parts—carrot-nose heads, button bodies, scarves, and snowballs—all the way into the Northern Lights! Reach Tier 45 to crown the tower with a Top Hat!</p>
     <div class="best-pill" id="startBestText">🏆 Best Score (EASY): 0</div>
     <div class="legend">
-      <span>⚪ Stack Ball: +1</span>
+      <span>⛄ Stack Part: +1</span>
       <span>✨ Center Snap: +2</span>
       <span>🎩 Tier 45 Summit: +15</span>
     </div>
@@ -286,7 +286,7 @@
 </div>
 
 <script>
-const GAME_ID = "snowman-builder";
+const GAME_ID = "build-snowman";
 const TROPHY_KEY = "snowman";
 const BEST_STORAGE_KEY = "snowmanBuilderBestScores";
 const MUSIC_MUTE_KEY = "elfGamesMusicMuted";
@@ -490,7 +490,6 @@ function sfxDrop() {
 }
 
 function sfxStack(tier) {
-  // Pitch rises subtly as the snowball stack gets higher and smaller!
   const pitch = Math.min(880, 360 + tier * 10);
   playTone(pitch, "triangle", 0.12, 0.15, pitch * 1.35);
 }
@@ -517,6 +516,10 @@ const DIFFICULTIES = {
   medium: { lives: 3, baseSwingSpeed: 230, maxSwingSpeed: 560, snapTolerance: 12, windForce: 0 },
   hard:   { lives: 3, baseSwingSpeed: 265, maxSwingSpeed: 640, snapTolerance: 9,  windForce: 85 }
 };
+
+// Varied snowman parts that can appear in any order!
+const PART_TYPES = ["head", "torso", "scarf", "plain"];
+const SCARF_COLORS = ["#e53935", "#43a047", "#1e88e5", "#8e24aa"];
 
 let currentDiff = "easy";
 let gameState = "start";
@@ -648,18 +651,26 @@ function getGroundWorldY() {
 function getStackTopWorldY() {
   if (stack.length === 0) return getGroundWorldY();
   const top = stack[stack.length - 1];
-  // Slight 18% overlap between stacked snowballs so they nestle snugly
   return top.cy - top.r * 0.64;
 }
 
 function computeNextRadius(tierIndex) {
-  // Ideal linear taper from START_RADIUS (56) at tier 0 down to MIN_RADIUS (10) at tier 44
   const idealR = START_RADIUS - ((START_RADIUS - MIN_RADIUS) * (tierIndex / (MAX_TIERS - 1)));
   if (tierIndex === 0) return START_RADIUS;
 
   const prevR = stack[tierIndex - 1].r;
-  // Never larger than slightly below previous ball, and never smaller than MIN_RADIUS
   return Math.max(MIN_RADIUS, Math.min(idealR, prevR - 0.65));
+}
+
+function pickPartType(tierIndex) {
+  // Tier 0 is always a sturdy base ball; Tier 44 (the 45th piece) is always a Head ready for the Top Hat!
+  if (tierIndex === 0) return "plain";
+  if (tierIndex === MAX_TIERS - 1) return "head";
+
+  // Pick randomly from head, torso (buttons), scarf+arms, or plain snowball—avoiding 3 identical in a row
+  const prevType = stack[tierIndex - 1]?.partType;
+  const pool = PART_TYPES.filter(t => t !== prevType || Math.random() < 0.35);
+  return pool[Math.floor(Math.random() * pool.length)];
 }
 
 function spawnNextBall() {
@@ -667,14 +678,19 @@ function spawnNextBall() {
   const tierIdx = stack.length;
   const cfg = DIFFICULTIES[currentDiff];
   const r = computeNextRadius(tierIdx);
+  const partType = pickPartType(tierIdx);
+  const scarfColor = SCARF_COLORS[Math.floor(Math.random() * SCARF_COLORS.length)];
+  const facing = Math.random() < 0.5 ? 1 : -1;
 
   windDir = (cfg.windForce > 0 && tierIdx >= 2) ? (Math.random() < 0.5 ? -1 : 1) : 0;
 
-  // Spawn overhead in world coordinates just above the current stack top
   const spawnWorldY = Math.min(126, getStackTopWorldY() - 260);
 
   activeBall = {
     tier: tierIdx,
+    partType,
+    scarfColor,
+    facing,
     x: Math.random() < 0.5 ? r + 26 : width - r - 26,
     y: spawnWorldY,
     r,
@@ -751,7 +767,6 @@ function update(dt) {
 
   if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - dt);
 
-  // Smooth camera scroll upward as the snowball tower climbs
   const topWorldY = getStackTopWorldY();
   const desiredTopScreenY = height * 0.62;
   targetCameraY = Math.max(0, desiredTopScreenY - topWorldY);
@@ -770,7 +785,6 @@ function update(dt) {
     if (f.x > width) f.x -= width;
   });
 
-  // Swing active snowball back and forth overhead
   if (activeBall) {
     const speed = getCurrentSwingSpeed();
     activeBall.x += activeBall.dir * speed * dt;
@@ -785,7 +799,6 @@ function update(dt) {
     }
   }
 
-  // Update falling snowball
   if (droppingBall) {
     droppingBall.y += droppingBall.vy * dt;
     droppingBall.vy += 980 * dt;
@@ -805,7 +818,6 @@ function update(dt) {
       const dx = Math.abs(b.x - supportX);
 
       if (dx > maxAllowedOffset) {
-        // Missed the stack!
         combo = 0;
         lives--;
         shakeTimer = 0.24;
@@ -820,7 +832,6 @@ function update(dt) {
         }
         spawnNextBall();
       } else {
-        // Landed on the stack!
         const isPerfect = dx <= cfg.snapTolerance;
         let finalX = b.x;
         let finalR = b.r;
@@ -830,13 +841,15 @@ function update(dt) {
           combo++;
         } else {
           combo = 0;
-          // Trim off-center overhang so careless drops shrink the tower faster
           finalR = Math.max(MIN_RADIUS, b.r - dx * 0.16);
         }
 
         const centerWorldY = landingSurfaceY - finalR;
         stack.push({
           tier: b.tier,
+          partType: b.partType,
+          scarfColor: b.scarfColor,
+          facing: b.facing,
           x: finalX,
           cy: centerWorldY,
           r: finalR
@@ -845,7 +858,6 @@ function update(dt) {
         const pts = isPerfect ? 2 : 1;
         score += pts;
 
-        // Check if we reached Tier 45 (or tapered down to minimum size!)
         if (stack.length >= MAX_TIERS) {
           score += 15;
           toppedHat = true;
@@ -890,14 +902,16 @@ function update(dt) {
   }
 }
 
-function drawSnowball(x, worldY, r, tier, isTopHead = false) {
-  const screenY = worldY + cameraY;
+function drawSnowmanPart(part, isTopCrown = false) {
+  const screenY = part.cy + cameraY;
   const height = wrapper.clientHeight || 720;
+  const r = part.r;
+  const x = part.x;
   if (screenY - r > height + 60 || screenY + r < -80) return;
 
   ctx.save();
 
-  // Snowball sphere with crisp 3D winter shading
+  // 1. Base shaded snowball
   const grad = ctx.createRadialGradient(x - r * 0.28, screenY - r * 0.28, r * 0.12, x, screenY, r);
   grad.addColorStop(0, "#ffffff");
   grad.addColorStop(0.75, "#e3f2fd");
@@ -912,42 +926,82 @@ function drawSnowball(x, worldY, r, tier, isTopHead = false) {
   ctx.lineWidth = Math.max(1.2, Math.min(2.2, r * 0.06));
   ctx.stroke();
 
-  // Subtle milestone scarf every 10 tiers!
-  if (tier > 0 && tier % 10 === 0 && !isTopHead) {
-    ctx.fillStyle = tier % 20 === 0 ? "#43a047" : "#e53935";
-    ctx.beginPath();
-    ctx.roundRect(x - r * 0.85, screenY - r * 0.95, r * 1.7, Math.max(5, r * 0.26), 3);
-    ctx.fill();
-  }
+  const type = isTopCrown ? "head" : part.partType;
 
-  // Crown the final Tier 45 snowball with Snowman face + Top Hat!
-  if (isTopHead) {
+  // 2. Render specific snowman part features scaled cleanly to radius r
+  if (type === "head") {
+    const eyeOffsetX = r * 0.34;
+    const eyeOffsetY = -r * 0.24;
+    const eyeR = Math.max(1.6, r * 0.1);
+
+    // Coal eyes
     ctx.fillStyle = "#1e293b";
     ctx.beginPath();
-    ctx.arc(x - r * 0.35, screenY - r * 0.2, 2.2, 0, Math.PI * 2);
-    ctx.arc(x + r * 0.35, screenY - r * 0.2, 2.2, 0, Math.PI * 2);
+    ctx.arc(x - eyeOffsetX, screenY + eyeOffsetY, eyeR, 0, Math.PI * 2);
+    ctx.arc(x + eyeOffsetX, screenY + eyeOffsetY, eyeR, 0, Math.PI * 2);
     ctx.fill();
 
-    // Carrot nose
+    // Carrot nose pointing left or right
+    const dir = part.facing || 1;
     ctx.fillStyle = "#ff6d00";
     ctx.beginPath();
-    ctx.moveTo(x, screenY);
-    ctx.lineTo(x + r * 1.1, screenY + 2);
-    ctx.lineTo(x, screenY + 4);
+    ctx.moveTo(x, screenY - r * 0.05);
+    ctx.lineTo(x + dir * (r * 0.88), screenY + r * 0.05);
+    ctx.lineTo(x, screenY + r * 0.16);
     ctx.closePath();
     ctx.fill();
 
-    // Mini Top Hat perched right on top
+    // Coal mouth curve
+    ctx.fillStyle = "#1e293b";
+    const dotR = Math.max(1.2, r * 0.065);
+    [-0.42, -0.22, 0, 0.22, 0.42].forEach((nx, i) => {
+      const curveY = (i === 0 || i === 4) ? r * 0.26 : (i === 1 || i === 3) ? r * 0.35 : r * 0.38;
+      ctx.beginPath();
+      ctx.arc(x + nx * r, screenY + curveY, dotR, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  } else if (type === "torso") {
+    // 3 vertical coal buttons
+    ctx.fillStyle = "#1e293b";
+    const btnR = Math.max(1.8, r * 0.11);
+    [-0.36, 0, 0.36].forEach(by => {
+      ctx.beginPath();
+      ctx.arc(x, screenY + by * r, btnR, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  } else if (type === "scarf") {
+    // Twig arms reaching out + colorful winter scarf across the neck/top
+    ctx.strokeStyle = "#6d4c41";
+    ctx.lineWidth = Math.max(2, r * 0.1);
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(x - r * 0.88, screenY);
+    ctx.lineTo(x - r * 1.48, screenY - r * 0.42);
+    ctx.moveTo(x + r * 0.88, screenY);
+    ctx.lineTo(x + r * 1.48, screenY - r * 0.42);
+    ctx.stroke();
+
+    // Scarf wrap & dangling tail
+    ctx.fillStyle = part.scarfColor || "#e53935";
+    const scarfH = Math.max(5, r * 0.28);
+    ctx.beginPath();
+    ctx.roundRect(x - r * 0.86, screenY - r * 0.92, r * 1.72, scarfH, 4);
+    ctx.fill();
+    ctx.fillRect(x + r * 0.24, screenY - r * 0.82, Math.max(5, r * 0.26), r * 0.72);
+  }
+
+  // 3. Top Hat crown when reaching Tier 45!
+  if (isTopCrown) {
     const brimY = screenY - r - 2;
     ctx.fillStyle = "#1c2536";
     ctx.beginPath();
-    ctx.roundRect(x - r * 0.75, brimY - r * 1.3, r * 1.5, r * 1.3, 3);
+    ctx.roundRect(x - r * 0.78, brimY - r * 1.35, r * 1.56, r * 1.35, 3);
     ctx.fill();
     ctx.fillStyle = "#e53935";
-    ctx.fillRect(x - r * 0.75, brimY - 5, r * 1.5, 4);
+    ctx.fillRect(x - r * 0.78, brimY - 5, r * 1.56, 4);
     ctx.fillStyle = "#1c2536";
     ctx.beginPath();
-    ctx.roundRect(x - r * 1.2, brimY, r * 2.4, 5, 2.5);
+    ctx.roundRect(x - r * 1.25, brimY, r * 2.5, 5, 2.5);
     ctx.fill();
   }
 
@@ -965,7 +1019,6 @@ function draw() {
     ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
   }
 
-  // Altitude-reactive sky (deepens into starry space + Northern Lights as you climb!)
   const climbRatio = Math.min(1, stack.length / MAX_TIERS);
   const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
   skyGrad.addColorStop(0, climbRatio > 0.5 ? "#050b1a" : "#0b1933");
@@ -974,7 +1027,6 @@ function draw() {
   ctx.fillStyle = skyGrad;
   ctx.fillRect(0, 0, width, height);
 
-  // Subtle Northern Lights ribbon at higher altitudes
   if (climbRatio > 0.25) {
     ctx.save();
     ctx.globalAlpha = Math.min(0.32, (climbRatio - 0.25) * 0.55);
@@ -989,7 +1041,6 @@ function draw() {
     ctx.restore();
   }
 
-  // Parallax twinkling stars
   starsBg.forEach(s => {
     const sy = (s.y + cameraY * 0.25) % height;
     ctx.globalAlpha = 0.45 + 0.55 * Math.abs(Math.sin(s.twinkle));
@@ -1000,7 +1051,6 @@ function draw() {
   });
   ctx.globalAlpha = 1;
 
-  // Falling snow
   ctx.fillStyle = "rgba(255, 255, 255, 0.78)";
   snowflakes.forEach(f => {
     ctx.beginPath();
@@ -1008,7 +1058,6 @@ function draw() {
     ctx.fill();
   });
 
-  // Wind indicator badge on Hard mode
   if (windDir !== 0 && gameState === "playing") {
     ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
     ctx.beginPath();
@@ -1020,7 +1069,6 @@ function draw() {
     ctx.fillText(windDir > 0 ? "💨 WIND: RIGHT ➡" : "⬅ WIND: LEFT 💨", width / 2, 73);
   }
 
-  // Subtle vertical center guide line
   ctx.save();
   ctx.setLineDash([5, 6]);
   ctx.strokeStyle = "rgba(255, 255, 255, 0.14)";
@@ -1031,14 +1079,12 @@ function draw() {
   ctx.stroke();
   ctx.restore();
 
-  // Snowy ground & center wooden mat (scrolls down out of view as tower climbs)
   if (groundScreenY < height + 100) {
     ctx.fillStyle = "#e3f2fd";
     ctx.fillRect(0, groundScreenY, width, height - groundScreenY + 120);
     ctx.fillStyle = "#bbdefb";
     ctx.fillRect(0, groundScreenY + 18, width, height - groundScreenY + 120);
 
-    // Center pedestal mat
     ctx.fillStyle = "#6d4c41";
     ctx.beginPath();
     ctx.roundRect(width / 2 - 66, groundScreenY - 4, 132, 10, 5);
@@ -1048,23 +1094,25 @@ function draw() {
     ctx.stroke();
   }
 
-  // Draw stacked snowballs from bottom to top
-  stack.forEach((ball, idx) => {
+  stack.forEach((part, idx) => {
     const isFinalCrown = toppedHat && idx === stack.length - 1;
-    drawSnowball(ball.x, ball.cy, ball.r, ball.tier, isFinalCrown);
+    drawSnowmanPart(part, isFinalCrown);
   });
 
-  // Draw swinging snowball overhead
   if (activeBall) {
-    drawSnowball(activeBall.x, activeBall.y, activeBall.r, activeBall.tier, false);
+    drawSnowmanPart({
+      ...activeBall,
+      cy: activeBall.y
+    }, false);
   }
 
-  // Draw dropping snowball
   if (droppingBall) {
-    drawSnowball(droppingBall.x, droppingBall.y, droppingBall.r, droppingBall.tier, false);
+    drawSnowmanPart({
+      ...droppingBall,
+      cy: droppingBall.y
+    }, false);
   }
 
-  // Draw particles (world Y + cameraY)
   particles.forEach(pt => {
     ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
     ctx.fillStyle = pt.color;
@@ -1074,7 +1122,6 @@ function draw() {
   });
   ctx.globalAlpha = 1;
 
-  // Draw popups (world Y + cameraY)
   popups.forEach(pop => {
     ctx.globalAlpha = Math.max(0, pop.life / pop.maxLife);
     ctx.font = "bold 18px 'Segoe UI', Arial, sans-serif";
