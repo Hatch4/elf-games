@@ -170,7 +170,7 @@
     justify-content: center;
     flex-wrap: wrap;
     margin-bottom: 14px;
-    font-size: 0.8rem;
+    font-size: 0.79rem;
     background: rgba(255, 255, 255, 0.08);
     padding: 8px 10px;
     border-radius: 14px;
@@ -288,13 +288,14 @@
   <!-- Start Screen -->
   <div class="overlay" id="startOverlay">
     <h1>🎯 Elf Target Toss</h1>
-    <p>Choose your Elf and duel a random Rival Elf each level! Knock down their present shields and land 2 direct hits—shoot floating power-up orbs every few shots for Explosive Rounds, Triple Splits, and Wind Gusts!</p>
+    <p>Choose your Elf and duel a random Rival Elf each level! Knock down their present shields and land 2 direct hits—shoot floating orbs for Explosive Rounds, Wind Gusts, Triple Splits, Shield Rows, and Hearts!</p>
     <div class="best-pill" id="startBestText">🏆 Best Score (EASY): 0</div>
     <div class="legend">
-      <span>💥 Explosive Blast</span>
-      <span>🌪️ Wind Gust (Rival)</span>
-      <span>⚡ Triple Split</span>
-      <span>❤️ +1 Heart</span>
+      <span>💥 Explosive</span>
+      <span>🌪️ Wind Gust</span>
+      <span>⚡ Triple</span>
+      <span>🎁 +Shield Row</span>
+      <span>❤️ Heal</span>
     </div>
     <div class="selector-label">Choose Your Elf</div>
     <div class="char-group">
@@ -304,8 +305,8 @@
     <div class="selector-label">Difficulty</div>
     <div class="diff-group">
       <button class="diff-btn active" data-diff="easy">Easy (3 ❤️)</button>
-      <button class="diff-btn" data-diff="medium">Medium (Sharp Aim)</button>
-      <button class="diff-btn" data-diff="hard">Hard (Sniper Rival)</button>
+      <button class="diff-btn" data-diff="medium">Medium (Rival Power-Ups)</button>
+      <button class="diff-btn" data-diff="hard">Hard (Rival Heals + Calibrates)</button>
     </div>
     <button class="action-btn" id="startBtn">Start Duel</button>
     <a class="secondary-btn" href="../">⬅ Back to Trophy Hub</a>
@@ -325,8 +326,8 @@
     <div class="selector-label">Difficulty</div>
     <div class="diff-group">
       <button class="diff-btn active" data-diff="easy">Easy (3 ❤️)</button>
-      <button class="diff-btn" data-diff="medium">Medium (Sharp Aim)</button>
-      <button class="diff-btn" data-diff="hard">Hard (Sniper Rival)</button>
+      <button class="diff-btn" data-diff="medium">Medium (Rival Power-Ups)</button>
+      <button class="diff-btn" data-diff="hard">Hard (Rival Heals + Calibrates)</button>
     </div>
     <button class="action-btn" id="restartBtn">Play Again</button>
     <a class="secondary-btn" href="../">⬅ Back to Trophy Hub</a>
@@ -573,19 +574,50 @@ function sfxSplash() {
 }
 
 const DIFFICULTIES = {
-  easy:   { playerHp: 3, aiScatter: 145, aiImprovePerTurn: 12, playerShieldCount: 3, enemyShieldCount: 2 },
-  medium: { playerHp: 2, aiScatter: 88,  aiImprovePerTurn: 18, playerShieldCount: 2, enemyShieldCount: 3 },
-  hard:   { playerHp: 2, aiScatter: 42,  aiImprovePerTurn: 20, playerShieldCount: 2, enemyShieldCount: 4 }
+  easy: {
+    playerHp: 3,
+    aiScatter: 145,
+    aiImprovePerTurn: 12,
+    playerShieldCount: 4, // 2 cols x 2 rows
+    enemyShieldCount: 2,  // 1 col x 2 rows
+    aiCanUsePowerups: false,
+    aiCanUseHeart: false,
+    aiCalibratesFromLastShot: false
+  },
+  medium: {
+    playerHp: 2,
+    aiScatter: 85,
+    aiImprovePerTurn: 16,
+    playerShieldCount: 2,
+    enemyShieldCount: 4,
+    aiCanUsePowerups: true,
+    aiCanUseHeart: false,
+    aiCalibratesFromLastShot: false
+  },
+  hard: {
+    playerHp: 2,
+    aiScatter: 38,
+    aiImprovePerTurn: 20,
+    playerShieldCount: 2,
+    enemyShieldCount: 4,
+    aiCanUsePowerups: true,
+    aiCanUseHeart: true,
+    aiCalibratesFromLastShot: true
+  }
 };
 
 const SHIELD_PALETTES = [
   { body: "#e53935", ribbon: "#ffd54f" },
   { body: "#2e7d32", ribbon: "#ffffff" },
   { body: "#1e88e5", ribbon: "#ffd54f" },
-  { body: "#8e24aa", ribbon: "#ffffff" }
+  { body: "#8e24aa", ribbon: "#ffffff" },
+  { body: "#f4511e", ribbon: "#fff8e1" },
+  { body: "#00897b", ribbon: "#ffd54f" }
 ];
 
-const POWERUP_TYPES = ["explosive", "wind", "triple", "heart"];
+const POWERUP_TYPES = ["explosive", "wind", "triple", "shield", "heart"];
+const MAX_SHIELD_ROWS = 3;
+const SHIELD_COLS = 2;
 
 let currentDiff = "easy";
 let playerChar = localStorage.getItem(CHAR_STORAGE_KEY) || "boy"; // "boy" | "girl"
@@ -595,9 +627,19 @@ let level = 1;
 let turn = "player"; // "player" | "player_flying" | "ai_thinking" | "ai_flying"
 let aiThinkTimer = 0;
 let aiShotsFiredThisLevel = 0;
-let activePowerup = null; // null | "explosive" | "triple"
-let enemyWindTrap = null; // { x, y, vx, vy, phase } active in front of rival for their next throw!
-let shotsUntilNextPowerup = 2; // Randomized 2 or 3 player shots between spawns
+
+// Player & Rival Power-up states
+let activePowerup = null;   // Player next shot: null | "explosive" | "triple"
+let aiActivePowerup = null; // Rival next shot: null | "explosive" | "triple"
+let enemyWindTrap = null;   // Wind vortex disrupting Rival's next shot
+let playerWindTrap = null;  // Wind vortex disrupting Player's next shot (when Rival hits Wind orb!)
+let shotsUntilNextPowerup = 2;
+
+// Faded last-shot arc + power/angle metadata (plus Hard AI last-shot memory)
+let lastShotArc = [];
+let lastShotMeta = null; // { deg, powerPct }
+let aiLastShot = null;   // { vx, vy, landX, targetX } for Hard AI calibration
+
 let lastTime = 0;
 let shakeTimer = 0;
 let levelClearTimer = 0;
@@ -621,7 +663,6 @@ let bouncePads = [];
 let powerupOrbs = [];
 let blastRings = [];
 let snowballs = [];
-let lastShotArc = [];
 let particles = [];
 let popups = [];
 let snowflakes = [];
@@ -719,11 +760,18 @@ function updateHud() {
   const eIcon = enemyElf && enemyElf.gender === "girl" ? "🧝‍♀️" : "😈";
   const pHearts = playerElf && playerElf.hp > 0 ? "❤️".repeat(playerElf.hp) : "💔";
   const eHearts = enemyElf && enemyElf.hp > 0 ? "❤️".repeat(enemyElf.hp) : "💥";
-  let pwrTag = "";
-  if (activePowerup === "explosive") pwrTag = " 💥";
-  if (activePowerup === "triple") pwrTag = " ⚡";
-  if (enemyWindTrap) pwrTag += " 🌪️";
-  hpHudEl.textContent = `${pIcon}${pHearts}${pwrTag} vs ${eIcon}${eHearts}`;
+
+  let pTags = "";
+  if (activePowerup === "explosive") pTags += "💥";
+  if (activePowerup === "triple") pTags += "⚡";
+  if (playerWindTrap) pTags += "🌪️";
+
+  let eTags = "";
+  if (aiActivePowerup === "explosive") eTags += "💥";
+  if (aiActivePowerup === "triple") eTags += "⚡";
+  if (enemyWindTrap) eTags += "🌪️";
+
+  hpHudEl.textContent = `${pIcon}${pHearts}${pTags} vs ${eIcon}${eHearts}${eTags}`;
 }
 
 function addPopup(x, y, text, color) {
@@ -753,7 +801,6 @@ function spawnValleyPowerupOrb(forcedType = null) {
   const maxX = rightCliff.x - 70;
   if (maxX <= minX) return;
 
-  // Avoid spawning too close to an existing uncollected orb
   let spawnX = minX + Math.random() * (maxX - minX);
   for (let attempt = 0; attempt < 6; attempt++) {
     const candidateX = minX + Math.random() * (maxX - minX);
@@ -778,18 +825,28 @@ function spawnValleyPowerupOrb(forcedType = null) {
   });
 }
 
-function buildShieldWall(side, cliffEdgeX, floorY, count) {
-  const dir = side === "player" ? 1 : -1;
+function getShieldAnchor(side) {
+  if (side === "player") {
+    return { cliffEdgeX: playerElf.x + 16, floorY: leftCliff.topY, dir: 1 };
+  }
+  return { cliffEdgeX: enemyElf.x - 16, floorY: rightCliff.topY, dir: -1 };
+}
+
+function buildShieldWall(side, count) {
+  const { cliffEdgeX, floorY, dir } = getShieldAnchor(side);
   const boxW = 30;
   const boxH = 34;
 
   for (let i = 0; i < count; i++) {
-    const col = Math.floor(i / 2);
-    const row = i % 2;
+    const col = i % SHIELD_COLS;
+    const row = Math.floor(i / SHIELD_COLS);
+    if (row >= MAX_SHIELD_ROWS) break;
     const bx = cliffEdgeX + dir * (22 + col * 32);
     const by = floorY - boxH / 2 - row * boxH;
     shields.push({
       owner: side,
+      col,
+      row,
       x: bx,
       y: by,
       w: boxW,
@@ -799,9 +856,45 @@ function buildShieldWall(side, cliffEdgeX, floorY, count) {
       angle: 0,
       angVel: 0,
       knocked: false,
-      palette: SHIELD_PALETTES[i % SHIELD_PALETTES.length]
+      palette: SHIELD_PALETTES[(row * SHIELD_COLS + col) % SHIELD_PALETTES.length]
     });
   }
+}
+
+function addOrRepairShieldLayer(side) {
+  // Fills missing lower slots first, or adds up to MAX_SHIELD_ROWS (3 rows) across 2 columns!
+  const { cliffEdgeX, floorY, dir } = getShieldAnchor(side);
+  const boxW = 30;
+  const boxH = 34;
+  const standing = shields.filter(s => s.owner === side && !s.knocked);
+
+  let added = 0;
+  for (let row = 0; row < MAX_SHIELD_ROWS && added < SHIELD_COLS; row++) {
+    for (let col = 0; col < SHIELD_COLS && added < SHIELD_COLS; col++) {
+      const occupied = standing.some(s => s.row === row && s.col === col);
+      if (!occupied) {
+        const bx = cliffEdgeX + dir * (22 + col * 32);
+        const by = floorY - boxH / 2 - row * boxH;
+        shields.push({
+          owner: side,
+          col,
+          row,
+          x: bx,
+          y: by,
+          w: boxW,
+          h: boxH,
+          vx: 0,
+          vy: 0,
+          angle: 0,
+          angVel: 0,
+          knocked: false,
+          palette: SHIELD_PALETTES[(row * SHIELD_COLS + col + level) % SHIELD_PALETTES.length]
+        });
+        added++;
+      }
+    }
+  }
+  return added;
 }
 
 function setupLevel(lvl) {
@@ -812,10 +905,14 @@ function setupLevel(lvl) {
   turn = "player";
   aiThinkTimer = 0;
   aiShotsFiredThisLevel = 0;
+  aiActivePowerup = null;
   enemyWindTrap = null;
+  playerWindTrap = null;
+  aiLastShot = null;
   shotsUntilNextPowerup = 2 + Math.floor(Math.random() * 2); // 2 or 3 shots
   snowballs = [];
   lastShotArc = [];
+  lastShotMeta = null;
   levelClearTimer = 0;
   isAiming = false;
   isPanningCamera = false;
@@ -827,7 +924,7 @@ function setupLevel(lvl) {
   powerupOrbs = [];
   blastRings = [];
 
-  // Combine close-range duels with progressively farther distance duels!
+  // Combine close-range duels with progressively farther distance duels
   const isCloseSkirmish = lvl === 1 || lvl % 3 === 2;
   if (isCloseSkirmish) {
     worldWidth = Math.max(viewW * 1.18, viewW + 80);
@@ -845,7 +942,8 @@ function setupLevel(lvl) {
   const rightTopY = height * (0.50 + Math.random() * 0.20);
   rightCliff = { x: rightX, w: rightW, topY: rightTopY };
 
-  const keepHp = playerElf && playerElf.hp > 0 ? playerElf.hp : cfg.playerHp;
+  // Keep player HP capped at starting maxHp
+  const keepHp = playerElf && playerElf.hp > 0 ? Math.min(cfg.playerHp, playerElf.hp) : cfg.playerHp;
   playerElf = {
     x: leftCliff.x + 56,
     baseY: leftCliff.topY,
@@ -870,8 +968,8 @@ function setupLevel(lvl) {
   };
 
   // Build Present Shields in front of each elf
-  buildShieldWall("player", playerElf.x + 16, leftCliff.topY, cfg.playerShieldCount);
-  buildShieldWall("enemy", enemyElf.x - 16, rightCliff.topY, cfg.enemyShieldCount);
+  buildShieldWall("player", cfg.playerShieldCount);
+  buildShieldWall("enemy", cfg.enemyShieldCount);
 
   // Valley Terrain & Starting Power-Up Orbs
   const midX = (leftCliff.w + rightCliff.x) * 0.5;
@@ -897,7 +995,7 @@ function setupLevel(lvl) {
       boostVy: -680,
       boostVx: 260
     });
-    spawnValleyPowerupOrb("triple");
+    spawnValleyPowerupOrb("shield");
   } else {
     obstacles.push({
       x: midX - 24,
@@ -905,7 +1003,7 @@ function setupLevel(lvl) {
       w: 48,
       h: height * 0.36
     });
-    spawnValleyPowerupOrb("wind");
+    spawnValleyPowerupOrb("triple");
   }
 
   // Pan from Rival Elf back to Player Elf at start of level
@@ -922,7 +1020,9 @@ function startGame() {
   score = 0;
   level = 1;
   activePowerup = null;
+  aiActivePowerup = null;
   enemyWindTrap = null;
+  playerWindTrap = null;
   playerElf = null;
   shakeTimer = 0;
   particles = [];
@@ -1036,6 +1136,22 @@ canvas.addEventListener("pointerup", () => {
       const pwr = activePowerup;
       activePowerup = null;
 
+      // Record power & angle for the faded last-shot line
+      lastShotArc = [];
+      lastShotMeta = { deg: vec.deg, powerPct: vec.powerPct };
+
+      // Check if Rival sent a Wind Gust trap to the Player!
+      let windVx = 0;
+      let windVy = 0;
+      if (playerWindTrap) {
+        windVx = playerWindTrap.vx;
+        windVy = playerWindTrap.vy;
+        sfxWindGust();
+        burstParticles(playerWindTrap.x, playerWindTrap.y, "#80deea", 22);
+        addPopup(playerWindTrap.x + 30, playerWindTrap.y - 35, "🌪️ RIVAL WIND GUST!", "#80deea");
+        playerWindTrap = null;
+      }
+
       // Count shots toward next random power-up spawn (every 2 or 3 shots)
       shotsUntilNextPowerup--;
       if (shotsUntilNextPowerup <= 0) {
@@ -1043,7 +1159,7 @@ canvas.addEventListener("pointerup", () => {
         if (activeOrbs < 2) {
           spawnValleyPowerupOrb();
         }
-        shotsUntilNextPowerup = 2 + Math.floor(Math.random() * 2); // Next spawn in 2 or 3 shots!
+        shotsUntilNextPowerup = 2 + Math.floor(Math.random() * 2);
       }
 
       updateHud();
@@ -1051,7 +1167,6 @@ canvas.addEventListener("pointerup", () => {
       const handX = playerElf.x + 12;
       const handY = playerElf.baseY - 40;
       playerElf.throwTimer = 0.35;
-      lastShotArc = [];
 
       if (pwr === "triple") {
         [-75, 0, 75].forEach(offsetVy => {
@@ -1061,8 +1176,8 @@ canvas.addEventListener("pointerup", () => {
             y: handY,
             prevX: handX,
             prevY: handY,
-            vx: vec.vx,
-            vy: vec.vy + offsetVy,
+            vx: vec.vx + windVx,
+            vy: vec.vy + offsetVy + windVy,
             r: 10,
             explosive: false,
             bounced: false,
@@ -1076,8 +1191,8 @@ canvas.addEventListener("pointerup", () => {
           y: handY,
           prevX: handX,
           prevY: handY,
-          vx: vec.vx,
-          vy: vec.vy,
+          vx: vec.vx + windVx,
+          vy: vec.vy + windVy,
           r: pwr === "explosive" ? 13 : 10,
           explosive: pwr === "explosive",
           bounced: false,
@@ -1117,23 +1232,38 @@ function launchEnemySnowball() {
   const startY = enemyElf.baseY - 40;
 
   const standingPlayerShields = shields.filter(s => s.owner === "player" && !s.knocked);
-  let aimX = playerElf.x;
-  let aimY = playerElf.baseY - 30;
+  let targetX = playerElf.x;
+  let targetY = playerElf.baseY - 30;
   if (standingPlayerShields.length > 0) {
-    const targetShield = standingPlayerShields.reduce((a, b) => (b.x > a.x ? b : a), standingPlayerShields[0]);
-    aimX = targetShield.x;
-    aimY = targetShield.y;
+    const frontShield = standingPlayerShields.reduce((a, b) => (b.x > a.x ? b : a), standingPlayerShields[0]);
+    targetX = frontShield.x;
+    targetY = frontShield.y;
   }
 
-  // Base scatter shrinks on higher difficulties, but Wind Gust Trap disrupts the rival's throw!
-  let scatter = Math.max(14, cfg.aiScatter - aiShotsFiredThisLevel * cfg.aiImprovePerTurn);
-  let windShiftVx = 0;
-  let windShiftVy = 0;
+  let vx, vy;
+  const flightTime = Math.max(0.85, Math.min(1.95, Math.abs(targetX - startX) / 460));
 
+  // On Hard, the Rival Elf uses its previous shot telemetry to calibrate and walk shots right onto target!
+  if (cfg.aiCalibratesFromLastShot && aiLastShot && aiShotsFiredThisLevel > 0) {
+    const missErrorX = aiLastShot.targetX - aiLastShot.landX;
+    // Correct 75% of the previous horizontal miss plus tiny residual jitter
+    const velocityCorrection = (missErrorX * 0.78) / flightTime;
+    vx = aiLastShot.vx + velocityCorrection + (Math.random() - 0.5) * 18;
+    vy = aiLastShot.vy + (Math.random() - 0.5) * 14;
+  } else {
+    let scatter = Math.max(16, cfg.aiScatter - aiShotsFiredThisLevel * cfg.aiImprovePerTurn);
+    const aimX = targetX + (Math.random() - 0.5) * scatter * 2;
+    const aimY = targetY + (Math.random() - 0.5) * scatter * 0.7;
+    const dx = aimX - startX;
+    const dy = aimY - startY;
+    vx = dx / flightTime;
+    vy = (dy - 0.5 * gravity * flightTime * flightTime) / flightTime;
+  }
+
+  // Apply Player's Wind Gust Trap if active in front of Rival!
   if (enemyWindTrap) {
-    scatter += 130;
-    windShiftVx = enemyWindTrap.vx;
-    windShiftVy = enemyWindTrap.vy;
+    vx += enemyWindTrap.vx + (Math.random() - 0.5) * 95;
+    vy += enemyWindTrap.vy;
     sfxWindGust();
     burstParticles(enemyWindTrap.x, enemyWindTrap.y, "#80deea", 22);
     addPopup(enemyWindTrap.x, enemyWindTrap.y - 35, "🌪️ WIND GUST DEFLECTED SHOT!", "#80deea");
@@ -1141,31 +1271,45 @@ function launchEnemySnowball() {
     updateHud();
   }
 
-  aimX += (Math.random() - 0.5) * scatter * 2;
-  aimY += (Math.random() - 0.5) * scatter * 0.7;
   aiShotsFiredThisLevel++;
+  aiLastShot = { vx, vy, landX: targetX, targetX };
 
-  const dx = aimX - startX;
-  const dy = aimY - startY;
-  const dist = Math.abs(dx);
-  const flightTime = Math.max(0.85, Math.min(1.95, dist / 460));
-  const vx = dx / flightTime + windShiftVx;
-  const vy = (dy - 0.5 * gravity * flightTime * flightTime) / flightTime + windShiftVy;
+  const aiPwr = aiActivePowerup;
+  aiActivePowerup = null;
+  updateHud();
 
   enemyElf.throwTimer = 0.35;
-  snowballs.push({
-    owner: "enemy",
-    x: startX,
-    y: startY,
-    prevX: startX,
-    prevY: startY,
-    vx,
-    vy,
-    r: 10,
-    explosive: false,
-    bounced: false,
-    trail: []
-  });
+  if (aiPwr === "triple") {
+    [-75, 0, 75].forEach(offsetVy => {
+      snowballs.push({
+        owner: "enemy",
+        x: startX,
+        y: startY,
+        prevX: startX,
+        prevY: startY,
+        vx,
+        vy: vy + offsetVy,
+        r: 10,
+        explosive: false,
+        bounced: false,
+        trail: []
+      });
+    });
+  } else {
+    snowballs.push({
+      owner: "enemy",
+      x: startX,
+      y: startY,
+      prevX: startX,
+      prevY: startY,
+      vx,
+      vy,
+      r: aiPwr === "explosive" ? 13 : 10,
+      explosive: aiPwr === "explosive",
+      bounced: false,
+      trail: []
+    });
+  }
   sfxThrow();
 }
 
@@ -1207,6 +1351,13 @@ function triggerExplosiveBlast(bx, by, owner) {
     } else {
       addPopup(bx, Math.max(85, Math.min(height - 70, by - 16)), "💥 BOOM! (Too Far)", "#ff8a80");
     }
+  } else if (owner === "enemy" && playerElf && playerElf.hp > 0) {
+    const pCenterY = playerElf.baseY - 32;
+    if (Math.hypot(bx - playerElf.x, by - pCenterY) <= 155) {
+      damagePlayerElf();
+    } else {
+      addPopup(bx, Math.max(85, Math.min(height - 70, by - 16)), "💥 RIVAL BOOM!", "#ff8a80");
+    }
   }
 }
 
@@ -1242,9 +1393,97 @@ function damagePlayerElf() {
   addPopup(playerElf.x, playerElf.baseY - 68, "❄️ DIRECT HIT! -1 ❤️", "#ff5252");
 }
 
+function applyCollectedPowerup(collector, orb) {
+  const cfg = DIFFICULTIES[currentDiff];
+  orb.collected = true;
+  burstParticles(orb.x, orb.y, "#ffd54f", 18);
+
+  if (collector === "player") {
+    if (orb.type === "explosive") {
+      sfxPowerup();
+      activePowerup = "explosive";
+      score += 5;
+      addPopup(orb.x, orb.y - 16, "💥 EXPLOSIVE ROUND READY! (+5)", "#ff8a80");
+    } else if (orb.type === "wind") {
+      sfxWindGust();
+      const gustDir = Math.random() < 0.5 ? -1 : 1;
+      enemyWindTrap = {
+        x: enemyElf.x - 46,
+        y: enemyElf.baseY - 46,
+        vx: gustDir * (145 + Math.random() * 65),
+        vy: -135 - Math.random() * 75,
+        phase: 0
+      };
+      score += 5;
+      addPopup(orb.x, orb.y - 16, "🌪️ WIND GUST SENT TO RIVAL! (+5)", "#80deea");
+    } else if (orb.type === "triple") {
+      sfxPowerup();
+      activePowerup = "triple";
+      score += 5;
+      addPopup(orb.x, orb.y - 16, "⚡ TRIPLE SPLIT READY! (+5)", "#ffd54f");
+    } else if (orb.type === "shield") {
+      sfxPowerup();
+      const added = addOrRepairShieldLayer("player");
+      score += 5;
+      addPopup(
+        orb.x,
+        orb.y - 16,
+        added > 0 ? `🎁 +${added} SHIELD BOXES! (+5)` : "🎁 MAX 3 ROWS! (+5)",
+        "#69f0ae"
+      );
+    } else if (orb.type === "heart") {
+      sfxPowerup();
+      if (playerElf.hp < playerElf.maxHp) {
+        playerElf.hp = Math.min(playerElf.maxHp, playerElf.hp + 1);
+        score += 5;
+        addPopup(orb.x, orb.y - 16, "❤️ +1 HEART RESTORED! (+5)", "#69f0ae");
+      } else {
+        score += 10;
+        addPopup(orb.x, orb.y - 16, "❤️ FULL HEARTS BONUS! +10", "#ffd54f");
+      }
+    }
+  } else {
+    // Rival Elf collected the orb (Medium: all except Heart; Hard: all including Heart!)
+    if (orb.type === "explosive") {
+      sfxPowerup();
+      aiActivePowerup = "explosive";
+      addPopup(orb.x, orb.y - 16, "😈 RIVAL GOT EXPLOSIVE!", "#ff8a80");
+    } else if (orb.type === "wind") {
+      sfxWindGust();
+      const gustDir = Math.random() < 0.5 ? -1 : 1;
+      playerWindTrap = {
+        x: playerElf.x + 46,
+        y: playerElf.baseY - 46,
+        vx: gustDir * (120 + Math.random() * 55),
+        vy: -115 - Math.random() * 60,
+        phase: 0
+      };
+      addPopup(orb.x, orb.y - 16, "😈 RIVAL SENT WIND GUST!", "#80deea");
+    } else if (orb.type === "triple") {
+      sfxPowerup();
+      aiActivePowerup = "triple";
+      addPopup(orb.x, orb.y - 16, "😈 RIVAL GOT TRIPLE SPLIT!", "#ffd54f");
+    } else if (orb.type === "shield") {
+      sfxPowerup();
+      const added = addOrRepairShieldLayer("enemy");
+      addPopup(orb.x, orb.y - 16, added > 0 ? "😈 RIVAL ADDED SHIELDS!" : "😈 RIVAL MAX SHIELDS!", "#ff8a80");
+    } else if (orb.type === "heart" && cfg.aiCanUseHeart) {
+      sfxPowerup();
+      if (enemyElf.hp < enemyElf.maxHp) {
+        enemyElf.hp = Math.min(enemyElf.maxHp, enemyElf.hp + 1);
+        addPopup(orb.x, orb.y - 16, "😈 RIVAL HEALED +1 ❤️!", "#ff5252");
+      } else {
+        addPopup(orb.x, orb.y - 16, "😈 RIVAL AT FULL ❤️!", "#ffd54f");
+      }
+    }
+  }
+  updateHud();
+}
+
 function update(dt) {
   const viewW = wrapper.clientWidth || 400;
   const height = wrapper.clientHeight || 720;
+  const cfg = DIFFICULTIES[currentDiff];
   const gravity = 540;
   const maxCamX = Math.max(0, worldWidth - viewW);
 
@@ -1254,6 +1493,7 @@ function update(dt) {
   if (enemyElf.throwTimer > 0) enemyElf.throwTimer = Math.max(0, enemyElf.throwTimer - dt);
   if (enemyElf.hurtTimer > 0) enemyElf.hurtTimer = Math.max(0, enemyElf.hurtTimer - dt);
   if (enemyWindTrap) enemyWindTrap.phase += dt * 7;
+  if (playerWindTrap) playerWindTrap.phase += dt * 7;
 
   // Camera logic
   if (snowballs.length > 0) {
@@ -1327,46 +1567,16 @@ function update(dt) {
     b.x += b.vx * dt;
     b.y += b.vy * dt;
 
-    // 1. Player snowballs collect floating Power-Up Orbs
-    if (b.owner === "player") {
-      for (const orb of powerupOrbs) {
-        if (orb.collected) continue;
-        const dist = distToSegment(orb.x, orb.y, b.prevX, b.prevY, b.x, b.y);
-        if (dist <= orb.r + b.r) {
-          orb.collected = true;
-          burstParticles(orb.x, orb.y, "#ffd54f", 18);
-
-          if (orb.type === "explosive") {
-            sfxPowerup();
-            activePowerup = "explosive";
-            score += 5;
-            addPopup(orb.x, orb.y - 16, "💥 EXPLOSIVE ROUND READY! (+5)", "#ff8a80");
-          } else if (orb.type === "wind") {
-            sfxWindGust();
-            // Summons a swirling wind vortex right in front of the Rival Elf!
-            const gustDir = Math.random() < 0.5 ? -1 : 1;
-            enemyWindTrap = {
-              x: enemyElf.x - 46,
-              y: enemyElf.baseY - 46,
-              vx: gustDir * (145 + Math.random() * 65),
-              vy: -135 - Math.random() * 75,
-              phase: 0
-            };
-            score += 5;
-            addPopup(orb.x, orb.y - 16, "🌪️ WIND GUST SENT TO RIVAL! (+5)", "#80deea");
-          } else if (orb.type === "triple") {
-            sfxPowerup();
-            activePowerup = "triple";
-            score += 5;
-            addPopup(orb.x, orb.y - 16, "⚡ TRIPLE SPLIT READY! (+5)", "#ffd54f");
-          } else if (orb.type === "heart") {
-            sfxPowerup();
-            playerElf.hp = Math.min(playerElf.maxHp + 1, playerElf.hp + 1);
-            score += 5;
-            addPopup(orb.x, orb.y - 16, "❤️ +1 EXTRA HEART! (+5)", "#69f0ae");
-          }
-          updateHud();
-        }
+    // 1. Collect floating Power-Up Orbs (Player always; Rival on Medium/Hard per rules)
+    for (const orb of powerupOrbs) {
+      if (orb.collected) continue;
+      if (b.owner === "enemy") {
+        if (!cfg.aiCanUsePowerups) continue;
+        if (orb.type === "heart" && !cfg.aiCanUseHeart) continue;
+      }
+      const dist = distToSegment(orb.x, orb.y, b.prevX, b.prevY, b.x, b.y);
+      if (dist <= orb.r + b.r) {
+        applyCollectedPowerup(b.owner, orb);
       }
     }
 
@@ -1400,6 +1610,7 @@ function update(dt) {
         b.y + b.r > s.y - s.h / 2 &&
         b.y - b.r < s.y + s.h / 2
       ) {
+        if (b.owner === "enemy" && aiLastShot) aiLastShot.landX = b.x;
         if (b.explosive) {
           triggerExplosiveBlast(b.x, b.y, b.owner);
         } else {
@@ -1430,7 +1641,12 @@ function update(dt) {
       const pCenterY = playerElf.baseY - 32;
       const dist = distToSegment(playerElf.x, pCenterY, b.prevX, b.prevY, b.x, b.y);
       if (dist <= 24 + b.r) {
-        damagePlayerElf();
+        if (aiLastShot) aiLastShot.landX = b.x;
+        if (b.explosive) {
+          triggerExplosiveBlast(b.x, b.y, "enemy");
+        } else {
+          damagePlayerElf();
+        }
         snowballs.splice(i, 1);
         continue;
       }
@@ -1455,6 +1671,7 @@ function update(dt) {
     const outOfBounds = b.y > height - 28 || b.x > worldWidth + 30 || b.x < -30;
 
     if (crashed || hitLeftCliff || hitRightCliff || outOfBounds) {
+      if (b.owner === "enemy" && aiLastShot) aiLastShot.landX = b.x;
       if (b.explosive) {
         triggerExplosiveBlast(b.x, b.y, b.owner);
       } else {
@@ -1545,7 +1762,7 @@ function drawElfCharacter(elf, isPlayer) {
     ctx.fillRect(4, -12, 5, 2);
   }
 
-  // Tunic / Dress (Green/Red for Player, Crimson/Plum for Rival)
+  // Tunic / Dress
   ctx.fillStyle = isPlayer ? "#2e7d32" : "#ad1457";
   if (isGirl) {
     ctx.beginPath();
@@ -1555,7 +1772,6 @@ function drawElfCharacter(elf, isPlayer) {
     ctx.lineTo(-15, -13);
     ctx.closePath();
     ctx.fill();
-    // White fluffy trim at skirt hem
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(-15, -15, 30, 3);
   } else {
@@ -1577,7 +1793,6 @@ function drawElfCharacter(elf, isPlayer) {
     ctx.arc(-11, -40, 4.5, 0, Math.PI * 2);
     ctx.arc(-13, -34, 4, 0, Math.PI * 2);
     ctx.fill();
-    // Ribbon bow
     ctx.fillStyle = isPlayer ? "#ff1744" : "#ffd54f";
     ctx.beginPath();
     ctx.arc(-10, -45, 3.5, 0, Math.PI * 2);
@@ -1590,7 +1805,6 @@ function drawElfCharacter(elf, isPlayer) {
   ctx.arc(0, -42, 11, 0, Math.PI * 2);
   ctx.fill();
 
-  // Rosy cheek for Girl Elf
   if (isGirl) {
     ctx.fillStyle = "rgba(255, 82, 82, 0.45)";
     ctx.beginPath();
@@ -1636,12 +1850,32 @@ function drawElfCharacter(elf, isPlayer) {
 
   ctx.restore();
 
-  // Draw floating Hearts above each elf
+  // Floating Hearts above each elf
   if (!elf.knockedOut) {
     ctx.font = "14px 'Segoe UI', Arial, sans-serif";
     ctx.textAlign = "center";
     ctx.fillText("❤️".repeat(elf.hp), elf.x, elf.baseY - 78);
   }
+}
+
+function drawWindVortex(trap) {
+  if (!trap) return;
+  ctx.save();
+  ctx.translate(trap.x, trap.y);
+  ctx.strokeStyle = "rgba(128, 222, 234, 0.85)";
+  ctx.lineWidth = 3;
+  for (let wIdx = 0; wIdx < 3; wIdx++) {
+    const yOff = (wIdx - 1) * 14;
+    const xShift = Math.sin(trap.phase + wIdx) * 8;
+    ctx.beginPath();
+    ctx.moveTo(-22 + xShift, yOff);
+    ctx.bezierCurveTo(-8 + xShift, yOff - 10, 8 + xShift, yOff + 10, 22 + xShift, yOff);
+    ctx.stroke();
+  }
+  ctx.font = "16px 'Segoe UI', Arial, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("🌪️", 0, -24);
+  ctx.restore();
 }
 
 function draw() {
@@ -1733,7 +1967,9 @@ function draw() {
         ? "#4dd0e1"
         : orb.type === "triple"
           ? "#ffd54f"
-          : "#69f0ae";
+          : orb.type === "shield"
+            ? "#ab47bc"
+            : "#69f0ae";
     ctx.save();
     ctx.translate(orb.x, orb.y);
 
@@ -1752,7 +1988,7 @@ function draw() {
     ctx.fill();
     ctx.stroke();
 
-    ctx.font = "bold 14px 'Segoe UI', Arial, sans-serif";
+    ctx.font = "bold 13px 'Segoe UI', Arial, sans-serif";
     ctx.fillStyle = "#ffffff";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
@@ -1762,7 +1998,9 @@ function draw() {
         ? "🌪️"
         : orb.type === "triple"
           ? "⚡"
-          : "+1❤️";
+          : orb.type === "shield"
+            ? "🎁+"
+            : "+1❤️";
     ctx.fillText(label, 0, 1);
 
     ctx.restore();
@@ -1816,13 +2054,22 @@ function draw() {
     ctx.restore();
   });
 
-  // Ghost trajectory from previous player shot
+  // Faded Ghost Trajectory + Power/Angle Readout from Previous Player Shot
   if (lastShotArc.length > 2 && snowballs.length === 0 && gameState === "playing") {
-    ctx.fillStyle = "rgba(255, 255, 255, 0.25)";
+    ctx.fillStyle = "rgba(255, 255, 255, 0.24)";
+    let peakPt = lastShotArc[0];
     for (let i = 0; i < lastShotArc.length; i += 3) {
+      const pt = lastShotArc[i];
+      if (pt.y < peakPt.y) peakPt = pt;
       ctx.beginPath();
-      ctx.arc(lastShotArc[i].x, lastShotArc[i].y, 2.5, 0, Math.PI * 2);
+      ctx.arc(pt.x, pt.y, 2.5, 0, Math.PI * 2);
       ctx.fill();
+    }
+    if (lastShotMeta) {
+      ctx.font = "bold 11px 'Segoe UI', Arial, sans-serif";
+      ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
+      ctx.textAlign = "center";
+      ctx.fillText(`Last: ${lastShotMeta.deg}° • ${lastShotMeta.powerPct}%`, peakPt.x, Math.max(96, peakPt.y - 10));
     }
   }
 
@@ -1830,25 +2077,9 @@ function draw() {
   drawElfCharacter(playerElf, true);
   drawElfCharacter(enemyElf, false);
 
-  // Swirling Wind Gust Trap in front of Rival Elf when active!
-  if (enemyWindTrap && enemyElf && !enemyElf.knockedOut) {
-    ctx.save();
-    ctx.translate(enemyWindTrap.x, enemyWindTrap.y);
-    ctx.strokeStyle = "rgba(128, 222, 234, 0.85)";
-    ctx.lineWidth = 3;
-    for (let wIdx = 0; wIdx < 3; wIdx++) {
-      const yOff = (wIdx - 1) * 14;
-      const xShift = Math.sin(enemyWindTrap.phase + wIdx) * 8;
-      ctx.beginPath();
-      ctx.moveTo(-22 + xShift, yOff);
-      ctx.bezierCurveTo(-8 + xShift, yOff - 10, 8 + xShift, yOff + 10, 22 + xShift, yOff);
-      ctx.stroke();
-    }
-    ctx.font = "16px 'Segoe UI', Arial, sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("🌪️", 0, -24);
-    ctx.restore();
-  }
+  // Swirling Wind Gust Vortices if active
+  if (enemyElf && !enemyElf.knockedOut) drawWindVortex(enemyWindTrap);
+  if (playerElf && playerElf.hp > 0) drawWindVortex(playerWindTrap);
 
   // Aiming trajectory preview & power/angle badge
   const handX = playerElf.x + 12;
