@@ -143,18 +143,18 @@
     border-radius: 999px;
     font-weight: bold;
     font-size: 1rem;
-    margin-bottom: 16px;
+    margin-bottom: 14px;
   }
 
   .legend {
     display: flex;
-    gap: 10px;
+    gap: 8px;
     justify-content: center;
     flex-wrap: wrap;
     margin-bottom: 18px;
-    font-size: 0.86rem;
+    font-size: 0.83rem;
     background: rgba(255, 255, 255, 0.08);
-    padding: 10px 14px;
+    padding: 10px 12px;
     border-radius: 14px;
   }
 
@@ -253,12 +253,13 @@
   <!-- Start Screen -->
   <div class="overlay" id="startOverlay">
     <h1>🎯 Elf Target Toss</h1>
-    <p>Drag back and release (or tap directly at a target) to fling snowballs across the North Pole Carnival! Hit bullseyes and golden stars—watch out for Grinch coal bombs!</p>
+    <p>Tap any target (or pull back & release) to fling snowballs across the North Pole Shooting Gallery! Hit elves, reindeer, and Christmas trees—watch out for Grinch coal bombs!</p>
     <div class="best-pill" id="startBestText">🏆 Best Score (EASY): 0</div>
     <div class="legend">
-      <span>🎯 Target: +1 to +3</span>
-      <span>⭐ Golden Star: +5</span>
-      <span>💣 Coal Bomb: -1 ❤️</span>
+      <span>🧝 Elf: +2/+3</span>
+      <span>🦌 Reindeer: +3/+5</span>
+      <span>🎄 Tree: +1/+2</span>
+      <span>💣 Bomb: -1 ❤️</span>
     </div>
     <div class="diff-group">
       <button class="diff-btn active" data-diff="easy">Easy (5 ❤️)</button>
@@ -271,7 +272,7 @@
 
   <!-- Game Over Screen -->
   <div class="overlay hidden" id="endOverlay">
-    <h1 id="endTitle">Carnival Round Over!</h1>
+    <h1 id="endTitle">Gallery Round Over!</h1>
     <div class="new-best-badge hidden" id="newBestBadge">🎉 NEW PERSONAL BEST! 🎉</div>
     <div class="stars-display" id="starsDisplay">⭐⭐⭐</div>
     <p id="endStats">Score: 0 • Hits: 0 • Best: 0</p>
@@ -362,7 +363,6 @@ const NOTE_FREQ = {
   C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.00, A4: 440.00, B4: 493.88, C5: 523.25
 };
 
-// Upbeat 8-bit Jingle Bells Loop
 const MELODY_SEQ = [
   "E4", null, "E4", null, "E4", null, null, null,
   "E4", null, "E4", null, "E4", null, null, null,
@@ -504,7 +504,7 @@ function sfxBomb() {
 const DIFFICULTIES = {
   easy:   { lives: 5, speedMult: 0.85, bombChance: 0.0,  windMax: 0 },
   medium: { lives: 3, speedMult: 1.15, bombChance: 0.22, windMax: 0 },
-  hard:   { lives: 3, speedMult: 1.45, bombChance: 0.32, windMax: 140 }
+  hard:   { lives: 3, speedMult: 1.45, bombChance: 0.32, windMax: 130 }
 };
 
 let currentDiff = "easy";
@@ -524,7 +524,7 @@ let particles = [];
 let popups = [];
 let snowflakes = [];
 
-// Slingshot / Aiming state
+// Aiming state
 let isAiming = false;
 let pointerPos = { x: 0, y: 0 };
 let dragStart = null;
@@ -629,7 +629,7 @@ function burstParticles(x, y, color, count = 16) {
 
 function getLaneY(laneIdx) {
   const height = wrapper.clientHeight || 720;
-  const ratios = [0.22, 0.36, 0.50];
+  const ratios = [0.23, 0.39, 0.55];
   return height * ratios[laneIdx];
 }
 
@@ -641,14 +641,21 @@ function spawnTargetInLane(laneIdx, initialX = null) {
   const dir = Math.random() < 0.5 ? 1 : -1;
   const roll = Math.random();
 
-  let kind = "bullseye";
-  let radius = laneIdx === 0 ? 28 : laneIdx === 1 ? 33 : 38;
-  let baseSpeed = (laneIdx === 0 ? 125 : laneIdx === 1 ? 95 : 75) * scaleSpeed;
+  // Assign Christmas targets by lane:
+  // Lane 0 (Top ridge): Reindeer & Golden Stars
+  // Lane 1 (Middle rail): Pop-up Elves & Coal Bombs
+  // Lane 2 (Front rail): Decorated Christmas Trees & Elves
+  let kind = laneIdx === 0 ? "reindeer" : laneIdx === 1 ? "elf" : "tree";
+  let radius = laneIdx === 0 ? 30 : laneIdx === 1 ? 33 : 36;
+  let baseSpeed = (laneIdx === 0 ? 118 : laneIdx === 1 ? 92 : 74) * scaleSpeed;
 
-  if (laneIdx === 0 && roll < 0.32) {
+  if (laneIdx === 0 && roll < 0.28) {
     kind = "star";
-    radius = 25;
-    baseSpeed *= 1.25;
+    radius = 26;
+    baseSpeed *= 1.22;
+  } else if (laneIdx === 2 && roll < 0.32) {
+    kind = "elf";
+    radius = 33;
   } else if (cfg.bombChance > 0 && roll < cfg.bombChance) {
     kind = "bomb";
     radius = 27;
@@ -667,9 +674,8 @@ function spawnTargetInLane(laneIdx, initialX = null) {
     r: radius,
     vx: dir * baseSpeed,
     bobPhase: Math.random() * Math.PI * 2,
-    bobAmp: laneIdx === 0 ? 10 : 6,
-    spin: 0,
-    hitFlash: 0
+    bobAmp: laneIdx === 0 ? 9 : 6,
+    spin: 0
   });
 }
 
@@ -686,7 +692,7 @@ function startGame() {
   reloadTimer = 0;
   isAiming = false;
   dragStart = null;
-  windAccel = cfg.windMax > 0 ? (Math.random() < 0.5 ? -85 : 85) : 0;
+  windAccel = cfg.windMax > 0 ? (Math.random() < 0.5 ? -80 : 80) : 0;
   windTimer = 4.5;
 
   targets = [];
@@ -694,8 +700,8 @@ function startGame() {
   particles = [];
   popups = [];
 
-  // Populate initial targets across all 3 carnival lanes
-  spawnTargetInLane(0, width * 0.3);
+  // Populate initial Christmas targets across all 3 gallery rails
+  spawnTargetInLane(0, width * 0.28);
   spawnTargetInLane(1, width * 0.72);
   spawnTargetInLane(1, width * 0.22);
   spawnTargetInLane(2, width * 0.5);
@@ -720,7 +726,7 @@ function endGame() {
     ? ElfProgress.awardStars(GAME_ID, score, [20, 45, 80])
     : (score >= 80 ? 3 : score >= 45 ? 2 : 1);
 
-  endTitle.textContent = "Carnival Round Over!";
+  endTitle.textContent = "Gallery Round Over!";
   newBestBadge.classList.toggle("hidden", !isNew || score === 0);
   starsDisplay.textContent = "⭐".repeat(starsEarned) + "☆".repeat(3 - starsEarned);
   endStats.textContent = `Score: ${score}  •  Hits: ${hits}  •  Best (${currentDiff.toUpperCase()}): ${best}`;
@@ -730,12 +736,12 @@ function endGame() {
 function computeLaunchVelocity(targetX, targetY) {
   const launcher = getLauncherPos();
   const dx = targetX - launcher.x;
-  const dy = Math.min(-120, targetY - launcher.y);
+  const dy = Math.min(-110, targetY - launcher.y);
   const dist = Math.hypot(dx, dy);
-  const flightTime = Math.max(0.28, Math.min(0.62, dist / 980));
+  const flightTime = Math.max(0.24, Math.min(0.54, dist / 1050));
 
   const vx = dx / flightTime;
-  const gravity = 460;
+  const gravity = 440;
   const vy = (dy - 0.5 * gravity * flightTime * flightTime) / flightTime;
   return { vx, vy, gravity };
 }
@@ -748,14 +754,16 @@ function fireSnowballAt(aimX, aimY) {
   snowballs.push({
     x: launcher.x,
     y: launcher.y,
+    prevX: launcher.x,
+    prevY: launcher.y,
     vx,
     vy,
     gravity,
-    r: 13,
+    r: 14,
     trail: []
   });
 
-  reloadTimer = 0.24;
+  reloadTimer = 0.22;
   sfxThrow();
 }
 
@@ -790,7 +798,7 @@ canvas.addEventListener("pointerup", (e) => {
   const launcher = getLauncherPos();
   const pullDist = Math.hypot(endPos.x - dragStart.x, endPos.y - dragStart.y);
 
-  // Supports both slingshot pull-back AND direct tap-to-throw at a target!
+  // Supports both slingshot pull-back AND direct tap-to-throw at any target!
   if (pullDist > 26 && endPos.y > dragStart.y + 12) {
     const aimX = launcher.x - (endPos.x - dragStart.x) * 2.2;
     const aimY = launcher.y - (endPos.y - dragStart.y) * 2.4;
@@ -809,6 +817,15 @@ canvas.addEventListener("pointercancel", () => {
 document.getElementById("startBtn").addEventListener("click", startGame);
 document.getElementById("restartBtn").addEventListener("click", startGame);
 
+// Segment-to-circle distance so fast snowballs never tunnel through a target
+function distToSegment(px, py, x1, y1, x2, y2) {
+  const l2 = (x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1);
+  if (l2 === 0) return Math.hypot(px - x1, py - y1);
+  let t = ((px - x1) * (x2 - x1) + (py - y1) * (y2 - y1)) / l2;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(px - (x1 + t * (x2 - x1)), py - (y1 + t * (y2 - y1)));
+}
+
 function update(dt) {
   const width = wrapper.clientWidth;
   const height = wrapper.clientHeight;
@@ -821,7 +838,7 @@ function update(dt) {
     windTimer -= dt;
     if (windTimer <= 0) {
       windTimer = 4.2 + Math.random() * 2.5;
-      windAccel = (Math.random() < 0.5 ? -1 : 1) * (75 + Math.random() * (cfg.windMax - 75));
+      windAccel = (Math.random() < 0.5 ? -1 : 1) * (70 + Math.random() * (cfg.windMax - 70));
     }
   }
 
@@ -837,7 +854,7 @@ function update(dt) {
     if (f.x > width) f.x -= width;
   });
 
-  // Update carnival targets
+  // Update Christmas targets
   for (let i = targets.length - 1; i >= 0; i--) {
     const t = targets[i];
     t.x += t.vx * dt;
@@ -845,7 +862,7 @@ function update(dt) {
     t.y = t.baseY + Math.sin(t.bobPhase) * t.bobAmp;
     t.spin += dt * 2.2;
 
-    if ((t.vx > 0 && t.x - t.r > width + 30) || (t.vx < 0 && t.x + t.r < -30)) {
+    if ((t.vx > 0 && t.x - t.r > width + 34) || (t.vx < 0 && t.x + t.r < -34)) {
       const lane = t.lane;
       targets.splice(i, 1);
       spawnTargetInLane(lane);
@@ -855,6 +872,8 @@ function update(dt) {
   // Update flying snowballs
   for (let i = snowballs.length - 1; i >= 0; i--) {
     const b = snowballs[i];
+    b.prevX = b.x;
+    b.prevY = b.y;
     b.trail.push({ x: b.x, y: b.y });
     if (b.trail.length > 8) b.trail.shift();
 
@@ -863,73 +882,74 @@ function update(dt) {
     b.vy += b.gravity * dt;
     b.vx += windAccel * dt;
 
-    // Shrink slightly as snowball flies deeper toward targets
-    const depthRatio = Math.max(0.58, Math.min(1, b.y / (height - 92)));
-    b.r = 13 * depthRatio;
+    const depthRatio = Math.max(0.62, Math.min(1, b.y / (height - 92)));
+    b.r = 14 * depthRatio;
 
     let hitHandled = false;
 
-    // Check collision against targets when snowball is near apex/descending or passing target plane
-    if (b.vy > -260) {
-      for (let j = targets.length - 1; j >= 0; j--) {
-        const t = targets[j];
-        const dist = Math.hypot(b.x - t.x, b.y - t.y);
-        if (dist <= t.r + b.r * 0.75) {
-          hitHandled = true;
-          const lane = t.lane;
-          targets.splice(j, 1);
-          spawnTargetInLane(lane);
+    // Check collision along snowball segment against all targets
+    for (let j = targets.length - 1; j >= 0; j--) {
+      const t = targets[j];
+      const dist = distToSegment(t.x, t.y, b.prevX, b.prevY, b.x, b.y);
+      if (dist <= t.r + b.r * 0.85) {
+        hitHandled = true;
+        const lane = t.lane;
+        targets.splice(j, 1);
+        spawnTargetInLane(lane);
 
-          if (t.kind === "bomb") {
-            streak = 0;
-            lives--;
-            shakeTimer = 0.28;
-            sfxBomb();
-            burstParticles(t.x, t.y, "#ff5252", 22);
-            addPopup(t.x, t.y - 16, "💥 COAL BOMB! -1 ❤️", "#ff5252");
-            updateHud();
-            if (lives <= 0) {
-              snowballs.splice(i, 1);
-              endGame();
-              return;
-            }
-          } else {
-            hits++;
-            streak++;
-            const bonusMult = streak >= 5 ? 2 : 1;
-            let basePts = 1;
-            let label = "+1";
-            let color = "#ffffff";
-
-            if (t.kind === "star") {
-              basePts = 5;
-              label = `⭐ STAR! +${basePts * bonusMult}`;
-              color = "#ffd54f";
-            } else {
-              const ringRatio = dist / t.r;
-              if (ringRatio <= 0.36) {
-                basePts = 3;
-                label = `🎯 BULLSEYE! +${basePts * bonusMult}`;
-                color = "#69f0ae";
-              } else if (ringRatio <= 0.68) {
-                basePts = 2;
-                label = `✨ INNER RING! +${basePts * bonusMult}`;
-                color = "#40c4ff";
-              } else {
-                basePts = 1;
-                label = `+${basePts * bonusMult}`;
-                color = "#e0f2fe";
-              }
-            }
-
-            score += basePts * bonusMult;
-            sfxHit(basePts, streak);
-            burstParticles(t.x, t.y, color, basePts >= 3 ? 22 : 14);
-            addPopup(t.x, t.y - 16, label, color);
-            updateHud();
+        if (t.kind === "bomb") {
+          streak = 0;
+          lives--;
+          shakeTimer = 0.28;
+          sfxBomb();
+          burstParticles(t.x, t.y, "#ff5252", 22);
+          addPopup(t.x, t.y - 16, "💥 COAL BOMB! -1 ❤️", "#ff5252");
+          updateHud();
+          if (lives <= 0) {
+            snowballs.splice(i, 1);
+            endGame();
+            return;
           }
-          break;
+        } else {
+          hits++;
+          streak++;
+          const bonusMult = streak >= 5 ? 2 : 1;
+          const isCenterHit = dist <= t.r * 0.45;
+          let basePts = 1;
+          let label = "+1";
+          let color = "#ffffff";
+
+          if (t.kind === "star") {
+            basePts = 5;
+            label = `⭐ NORTH STAR! +${basePts * bonusMult}`;
+            color = "#ffd54f";
+          } else if (t.kind === "reindeer") {
+            basePts = isCenterHit ? 5 : 3;
+            label = isCenterHit
+              ? `🦌 RED-NOSE BULLSEYE! +${basePts * bonusMult}`
+              : `🦌 REINDEER! +${basePts * bonusMult}`;
+            color = "#ff8a80";
+          } else if (t.kind === "elf") {
+            basePts = isCenterHit ? 3 : 2;
+            label = isCenterHit
+              ? `🧝 ELF BULLSEYE! +${basePts * bonusMult}`
+              : `🧝 ELF HIT! +${basePts * bonusMult}`;
+            color = "#69f0ae";
+          } else {
+            basePts = isCenterHit ? 2 : 1;
+            label = isCenterHit
+              ? `🎄 STAR TOPPER! +${basePts * bonusMult}`
+              : `🎄 TREE HIT! +${basePts * bonusMult}`;
+            color = "#a5d6a7";
+          }
+
+          score += basePts * bonusMult;
+          sfxHit(basePts, streak);
+          burstParticles(t.x, t.y, color, basePts >= 3 ? 22 : 14);
+          addPopup(t.x, t.y - 16, label, color);
+          updateHud();
         }
+        break;
       }
     }
 
@@ -976,30 +996,161 @@ function drawTarget(t) {
   ctx.save();
   ctx.translate(t.x, t.y);
 
-  // Carnival wooden post hanging down slightly
+  // Wooden carnival target stick
   ctx.fillStyle = "#5d4037";
-  ctx.fillRect(-4, t.r * 0.7, 8, 22);
+  ctx.fillRect(-4, t.r * 0.65, 8, 24);
 
-  if (t.kind === "bullseye") {
-    // Red & white candy-striped target rings
-    ctx.fillStyle = "#e53935";
+  if (t.kind === "elf") {
+    // Circular wooden target backing
+    ctx.fillStyle = "#fff8e1";
     ctx.beginPath();
     ctx.arc(0, 0, t.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#e53935";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // Elf face
+    ctx.fillStyle = "#ffcc80";
+    ctx.beginPath();
+    ctx.arc(0, 4, t.r * 0.56, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Pointy elf ears
+    ctx.beginPath();
+    ctx.moveTo(-t.r * 0.52, 2);
+    ctx.lineTo(-t.r * 0.85, -4);
+    ctx.lineTo(-t.r * 0.48, 10);
+    ctx.moveTo(t.r * 0.52, 2);
+    ctx.lineTo(t.r * 0.85, -4);
+    ctx.lineTo(t.r * 0.48, 10);
+    ctx.fill();
+
+    // Green elf hat + white trim + gold bell
+    ctx.fillStyle = "#2e7d32";
+    ctx.beginPath();
+    ctx.moveTo(-t.r * 0.62, -6);
+    ctx.lineTo(0, -t.r * 0.96);
+    ctx.lineTo(t.r * 0.62, -6);
+    ctx.closePath();
     ctx.fill();
 
     ctx.fillStyle = "#ffffff";
     ctx.beginPath();
-    ctx.arc(0, 0, t.r * 0.68, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = "#e53935";
-    ctx.beginPath();
-    ctx.arc(0, 0, t.r * 0.36, 0, Math.PI * 2);
+    ctx.roundRect(-t.r * 0.65, -10, t.r * 1.3, 7, 3);
     ctx.fill();
 
     ctx.fillStyle = "#ffd54f";
     ctx.beginPath();
-    ctx.arc(0, 0, t.r * 0.14, 0, Math.PI * 2);
+    ctx.arc(0, -t.r * 0.96, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Eyes & happy smile
+    ctx.fillStyle = "#1b263b";
+    ctx.beginPath();
+    ctx.arc(-6, 3, 2.5, 0, Math.PI * 2);
+    ctx.arc(6, 3, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#1b263b";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 7, 6, 0.15 * Math.PI, 0.85 * Math.PI);
+    ctx.stroke();
+  } else if (t.kind === "reindeer") {
+    // Flip horizontally based on travel direction
+    if (t.vx < 0) ctx.scale(-1, 1);
+
+    // Target badge backing
+    ctx.fillStyle = "#e0f2fe";
+    ctx.beginPath();
+    ctx.arc(0, 0, t.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#2e7d32";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // Antlers
+    ctx.strokeStyle = "#5d4037";
+    ctx.lineWidth = 3;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-4, -10);
+    ctx.lineTo(-8, -25);
+    ctx.moveTo(-6, -18);
+    ctx.lineTo(-14, -22);
+    ctx.moveTo(4, -10);
+    ctx.lineTo(8, -25);
+    ctx.moveTo(6, -18);
+    ctx.lineTo(14, -22);
+    ctx.stroke();
+
+    // Reindeer head
+    ctx.fillStyle = "#8d6e63";
+    ctx.beginPath();
+    ctx.ellipse(0, 3, t.r * 0.56, t.r * 0.48, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Eye
+    ctx.fillStyle = "#1b263b";
+    ctx.beginPath();
+    ctx.arc(4, -2, 2.6, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Glowing Red Rudolph Nose (bullseye center!)
+    ctx.fillStyle = "#ff1744";
+    ctx.beginPath();
+    ctx.arc(t.r * 0.52, 4, 6.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,0.6)";
+    ctx.beginPath();
+    ctx.arc(t.r * 0.52 - 2, 2, 2, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (t.kind === "tree") {
+    // Snowy target medallion backing
+    ctx.fillStyle = "#fff8e1";
+    ctx.beginPath();
+    ctx.arc(0, 0, t.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#2e7d32";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // Trunk
+    ctx.fillStyle = "#6d4c41";
+    ctx.fillRect(-5, 13, 10, 10);
+
+    // 3 Layered Evergreen Boughs
+    ctx.fillStyle = "#2e7d32";
+    [
+      { topY: -20, botY: -3, halfW: 14 },
+      { topY: -10, botY: 7,  halfW: 19 },
+      { topY: 0,   botY: 16, halfW: 24 }
+    ].forEach(tier => {
+      ctx.beginPath();
+      ctx.moveTo(0, tier.topY);
+      ctx.lineTo(-tier.halfW, tier.botY);
+      ctx.lineTo(tier.halfW, tier.botY);
+      ctx.closePath();
+      ctx.fill();
+    });
+
+    // Colorful ornaments
+    ctx.fillStyle = "#ff5252";
+    ctx.beginPath();
+    ctx.arc(-8, 10, 3, 0, Math.PI * 2);
+    ctx.arc(7, 3, 3, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#40c4ff";
+    ctx.beginPath();
+    ctx.arc(9, 11, 3, 0, Math.PI * 2);
+    ctx.arc(-6, 1, 3, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Gold Star Topper
+    ctx.fillStyle = "#ffd54f";
+    ctx.beginPath();
+    ctx.arc(0, -21, 5, 0, Math.PI * 2);
     ctx.fill();
   } else if (t.kind === "star") {
     ctx.rotate(Math.sin(t.spin) * 0.25);
@@ -1017,7 +1168,6 @@ function drawTarget(t) {
     ctx.fill();
     ctx.stroke();
   } else if (t.kind === "bomb") {
-    // Grinch Coal Bomb
     ctx.fillStyle = "#263238";
     ctx.beginPath();
     ctx.arc(0, 0, t.r, 0, Math.PI * 2);
@@ -1026,7 +1176,6 @@ function drawTarget(t) {
     ctx.lineWidth = 2.5;
     ctx.stroke();
 
-    // Fuse & spark
     ctx.strokeStyle = "#d7ccc8";
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -1107,7 +1256,7 @@ function draw() {
 
   // 3 Carnival Target Rails
   [0, 1, 2].forEach(laneIdx => {
-    const ly = getLaneY(laneIdx) + 22;
+    const ly = getLaneY(laneIdx) + 24;
     ctx.fillStyle = "#3e2723";
     ctx.fillRect(0, ly, width, 8);
     ctx.fillStyle = "#c62828";
@@ -1137,7 +1286,7 @@ function draw() {
     const { vx, vy, gravity } = computeLaunchVelocity(aimX, aimY);
     ctx.fillStyle = "rgba(255, 213, 79, 0.85)";
     for (let step = 1; step <= 8; step++) {
-      const t = step * 0.045;
+      const t = step * 0.042;
       const px = launcher.x + vx * t + 0.5 * windAccel * t * t;
       const py = launcher.y + vy * t + 0.5 * gravity * t * t;
       ctx.beginPath();
@@ -1160,7 +1309,7 @@ function draw() {
   // Active flying snowballs
   snowballs.forEach(b => {
     b.trail.forEach((pt, idx) => {
-      ctx.globalAlpha = (idx + 1) / (b.trail.length + 1) * 0.4;
+      ctx.globalAlpha = ((idx + 1) / (b.trail.length + 1)) * 0.4;
       ctx.fillStyle = "#ffffff";
       ctx.beginPath();
       ctx.arc(pt.x, pt.y, b.r * 0.7, 0, Math.PI * 2);
