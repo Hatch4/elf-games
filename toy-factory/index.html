@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>4. Toy Factory Sort — Elf Games</title>
+<title>7. Elf Target Toss — Elf Games</title>
 <script src="../shared/progress.js?v=2"></script>
 <style>
   * {
@@ -16,7 +16,7 @@
   }
 
   body {
-    background: #14284b;
+    background: #0c1930;
     color: #fff;
     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
     display: flex;
@@ -33,8 +33,8 @@
     max-width: 540px;
     height: 100vh;
     max-height: 860px;
-    background: #1b365d;
-    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+    background: #102442;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
     overflow: hidden;
   }
 
@@ -45,7 +45,6 @@
     touch-action: none;
   }
 
-  /* Top HUD */
   .hud {
     position: absolute;
     top: 10px;
@@ -54,21 +53,21 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
     pointer-events: none;
     z-index: 10;
   }
 
   .hud-pill {
-    background: rgba(13, 27, 51, 0.85);
+    background: rgba(13, 27, 51, 0.86);
     border: 2px solid rgba(255, 255, 255, 0.25);
     border-radius: 999px;
-    padding: 6px 12px;
+    padding: 6px 9px;
     font-weight: bold;
-    font-size: 0.92rem;
+    font-size: 0.82rem;
     display: flex;
     align-items: center;
-    gap: 5px;
+    gap: 4px;
     box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
     white-space: nowrap;
   }
@@ -80,26 +79,60 @@
     background: rgba(229, 57, 53, 0.92);
     border: 2px solid #ffcdd2;
     border-radius: 999px;
-    padding: 6px 12px;
+    padding: 6px 10px;
     font-weight: bold;
-    font-size: 0.85rem;
+    font-size: 0.82rem;
     box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
   }
 
-  /* Overlays */
+  .scout-btn {
+    pointer-events: auto;
+    cursor: pointer;
+    color: #1b263b;
+    background: #ffd54f;
+    border: 2px solid #fff8e1;
+    border-radius: 999px;
+    padding: 5px 9px;
+    font-weight: bold;
+    font-size: 0.8rem;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+  }
+
+  .scout-btn:active {
+    transform: scale(0.94);
+  }
+
+  .music-btn {
+    pointer-events: auto;
+    cursor: pointer;
+    color: #fff;
+    background: rgba(13, 27, 51, 0.88);
+    border: 2px solid rgba(255, 255, 255, 0.3);
+    border-radius: 999px;
+    padding: 5px 9px;
+    font-size: 0.9rem;
+    line-height: 1.2;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+  }
+
+  .music-btn:active {
+    transform: scale(0.93);
+  }
+
   .overlay {
     position: absolute;
     inset: 0;
-    background: rgba(12, 24, 46, 0.9);
+    background: rgba(10, 21, 42, 0.9);
     backdrop-filter: blur(6px);
     -webkit-backdrop-filter: blur(6px);
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 24px;
+    padding: 20px;
     text-align: center;
     z-index: 20;
+    overflow-y: auto;
   }
 
   .hidden {
@@ -107,48 +140,76 @@
   }
 
   .overlay h1 {
-    font-size: 2.1rem;
-    margin-bottom: 8px;
+    font-size: 1.95rem;
+    margin-bottom: 6px;
     text-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
   }
 
   .overlay p {
-    font-size: 1rem;
-    line-height: 1.45;
+    font-size: 0.92rem;
+    line-height: 1.4;
     color: #dbeafe;
     max-width: 400px;
-    margin-bottom: 18px;
+    margin-bottom: 12px;
   }
 
   .best-pill {
     background: rgba(255, 213, 79, 0.16);
     border: 2px solid #ffd54f;
     color: #ffd54f;
-    padding: 8px 18px;
+    padding: 6px 16px;
     border-radius: 999px;
     font-weight: bold;
-    font-size: 1rem;
-    margin-bottom: 18px;
+    font-size: 0.95rem;
+    margin-bottom: 12px;
   }
 
-  .diff-group {
+  .legend {
     display: flex;
-    gap: 10px;
-    margin-bottom: 20px;
+    gap: 7px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+    font-size: 0.79rem;
+    background: rgba(255, 255, 255, 0.08);
+    padding: 8px 10px;
+    border-radius: 14px;
+  }
+
+  .selector-label {
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: #93c5fd;
+    font-weight: bold;
+    margin-bottom: 6px;
+  }
+
+  .char-group, .diff-group {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 14px;
     flex-wrap: wrap;
     justify-content: center;
   }
 
-  .diff-btn {
+  .char-btn, .diff-btn {
     background: rgba(255, 255, 255, 0.12);
     border: 2px solid rgba(255, 255, 255, 0.35);
     color: #fff;
-    padding: 10px 16px;
+    padding: 8px 14px;
     border-radius: 14px;
     font-weight: bold;
-    font-size: 0.95rem;
+    font-size: 0.9rem;
     cursor: pointer;
     transition: transform 0.15s, background 0.15s, border-color 0.15s;
+  }
+
+  .char-btn.active {
+    background: #29b6f6;
+    color: #0d1b33;
+    border-color: #e1f5fe;
+    transform: scale(1.05);
   }
 
   .diff-btn.active {
@@ -163,12 +224,12 @@
     color: #fff;
     border: 3px solid #a5d6a7;
     border-radius: 18px;
-    padding: 14px 34px;
-    font-size: 1.25rem;
+    padding: 13px 32px;
+    font-size: 1.2rem;
     font-weight: bold;
     cursor: pointer;
     box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
-    margin-bottom: 12px;
+    margin-bottom: 10px;
   }
 
   .action-btn:active {
@@ -182,25 +243,14 @@
     background: rgba(255, 255, 255, 0.15);
     border: 2px solid rgba(255, 255, 255, 0.35);
     border-radius: 14px;
-    padding: 10px 22px;
+    padding: 9px 20px;
     font-weight: bold;
-    font-size: 0.95rem;
-  }
-
-  .legend {
-    display: flex;
-    gap: 14px;
-    justify-content: center;
-    margin-bottom: 18px;
     font-size: 0.9rem;
-    background: rgba(255, 255, 255, 0.08);
-    padding: 10px 14px;
-    border-radius: 14px;
   }
 
   .stars-display {
-    font-size: 2.2rem;
-    margin: 8px 0;
+    font-size: 2.1rem;
+    margin: 4px 0;
     letter-spacing: 6px;
   }
 
@@ -208,10 +258,10 @@
     background: linear-gradient(90deg, #ff6f00, #ffd54f, #ff6f00);
     color: #1b263b;
     font-weight: 900;
-    padding: 6px 16px;
+    padding: 5px 14px;
     border-radius: 999px;
-    font-size: 0.95rem;
-    margin-bottom: 10px;
+    font-size: 0.9rem;
+    margin-bottom: 6px;
     animation: pulseBadge 0.8s infinite alternate;
   }
 
@@ -226,72 +276,148 @@
 <div id="gameWrapper">
   <div class="hud">
     <a class="hub-link" href="../">⬅ Hub</a>
-    <div class="hud-pill">🎁 <span id="scoreVal">0</span></div>
-    <div class="hud-pill">⚡ Lv <span id="speedVal">1</span></div>
-    <div class="hud-pill" id="livesVal">❤️❤️❤️</div>
+    <div class="hud-pill">⭐ <span id="scoreVal">0</span></div>
+    <div class="hud-pill">🏔️ Lvl <span id="levelVal">1</span>/10</div>
+    <div class="hud-pill" id="hpHud">🧝❤️❤️ vs 😈❤️❤️</div>
+    <button class="scout-btn" id="scoutBtn" title="Pan to Rival Elf">🔭 Rival</button>
+    <button class="music-btn" id="musicToggleBtn" title="Toggle Music" aria-label="Toggle Music">🎵</button>
   </div>
 
   <canvas id="gameCanvas"></canvas>
 
   <!-- Start Screen -->
   <div class="overlay" id="startOverlay">
-    <h1>🚂 Toy Factory Sort</h1>
-    <p>Tap good toys to pack Santa's sleigh before they fall off the belt—don't tap Grinch bombs! The conveyor gets faster the longer you survive.</p>
-    <div class="best-pill" id="startBestText">🏆 Best Score: 0</div>
+    <h1>🎯 Elf Target Toss</h1>
+    <p>Choose your Elf and beat all 10 levels! Knock down the Rival Elf's present shields and land 2 direct hits—shoot floating orbs for Explosive Rounds, Wind Gusts, Triple Splits, Shield Rows, and Hearts!</p>
+    <div class="best-pill" id="startBestText">🏆 Best Score (EASY): 0</div>
     <div class="legend">
-      <span>🧸 Toy: +1</span>
-      <span>⭐ Gold Star: +3</span>
-      <span>💣 Bomb: -1 ❤️</span>
+      <span>💥 Explosive</span>
+      <span>🌪️ Wind Gust</span>
+      <span>⚡ Triple</span>
+      <span>🎁 +Shield Row</span>
+      <span>❤️ Heal</span>
     </div>
+    <div class="selector-label">Choose Your Elf</div>
+    <div class="char-group">
+      <button class="char-btn active" data-char="boy">🧝 Boy Elf</button>
+      <button class="char-btn" data-char="girl">🧝‍♀️ Girl Elf</button>
+    </div>
+    <div class="selector-label">Difficulty</div>
     <div class="diff-group">
-      <button class="diff-btn active" data-diff="easy">Easy (3 Lanes)</button>
-      <button class="diff-btn" data-diff="medium">Medium (4 Lanes)</button>
-      <button class="diff-btn" data-diff="hard">Hard (5 Lanes)</button>
+      <button class="diff-btn active" data-diff="easy">Easy (3 ❤️)</button>
+      <button class="diff-btn" data-diff="medium">Medium (Rival Power-Ups)</button>
+      <button class="diff-btn" data-diff="hard">Hard (Rival Heals + Calibrates)</button>
     </div>
-    <button class="action-btn" id="startBtn">Start Shift</button>
+    <button class="action-btn" id="startBtn">Start 10-Level Duel</button>
     <a class="secondary-btn" href="../">⬅ Back to Trophy Hub</a>
   </div>
 
-  <!-- Game Over Screen -->
+  <!-- Game Over / Victory Screen -->
   <div class="overlay hidden" id="endOverlay">
-    <h1 id="endTitle">Shift Complete!</h1>
+    <h1 id="endTitle">Rival Elf Wins!</h1>
     <div class="new-best-badge hidden" id="newBestBadge">🎉 NEW PERSONAL BEST! 🎉</div>
     <div class="stars-display" id="starsDisplay">⭐⭐⭐</div>
-    <p id="endStats">Toys Packed: 0 • Best: 0 • Max Speed: Lv 1</p>
-    <button class="action-btn" id="restartBtn">Beat Your Best</button>
+    <p id="endStats">Score: 0 • Level: 1/10 • Best: 0</p>
+    <div class="selector-label">Choose Your Elf</div>
+    <div class="char-group">
+      <button class="char-btn active" data-char="boy">🧝 Boy Elf</button>
+      <button class="char-btn" data-char="girl">🧝‍♀️ Girl Elf</button>
+    </div>
+    <div class="selector-label">Difficulty</div>
+    <div class="diff-group">
+      <button class="diff-btn active" data-diff="easy">Easy (3 ❤️)</button>
+      <button class="diff-btn" data-diff="medium">Medium (Rival Power-Ups)</button>
+      <button class="diff-btn" data-diff="hard">Hard (Rival Heals + Calibrates)</button>
+    </div>
+    <button class="action-btn" id="restartBtn">Play Again</button>
     <a class="secondary-btn" href="../">⬅ Back to Trophy Hub</a>
   </div>
 </div>
 
 <script>
-const GAME_ID = "toy-factory";
-const TROPHY_KEY = "toy";
-const BEST_STORAGE_KEY = "toyFactoryBestScores";
+const GAME_ID = "target-toss";
+const TROPHY_KEY = "target";
+const MAX_LEVELS = 10;
+const BEST_STORAGE_KEY = "targetTossBestScores";
+const CHAR_STORAGE_KEY = "targetTossPlayerChar";
+const MUSIC_MUTE_KEY = "elfGamesMusicMuted";
 
-// Sync NFC unlock immediately when opened via ?token=toy
-if (typeof ElfProgress !== "undefined") {
-  ElfProgress.init(GAME_ID, TROPHY_KEY);
+// Ensure NFC ?token=target unlocks the game across ElfProgress AND Hub localStorage
+function syncNfcTokenUnlock() {
+  const params = new URLSearchParams(window.location.search);
+  const token = (params.get("token") || "").trim().toLowerCase();
+  const matched = token === TROPHY_KEY || token === GAME_ID || token === "7";
+
+  if (typeof ElfProgress !== "undefined") {
+    ElfProgress.init(GAME_ID, TROPHY_KEY);
+    if (matched && typeof ElfProgress.unlock === "function") {
+      ElfProgress.unlock(GAME_ID, TROPHY_KEY);
+    }
+  }
+
+  if (matched) {
+    try {
+      // Sync across standard hub progress schemas so the Trophy Hub always sees it unlocked
+      const hubProgress = JSON.parse(localStorage.getItem("elfGamesProgress") || "{}");
+      if (!hubProgress.unlocked) hubProgress.unlocked = {};
+      if (!hubProgress.stars) hubProgress.stars = {};
+      hubProgress.unlocked[GAME_ID] = true;
+      hubProgress.unlocked[TROPHY_KEY] = true;
+      if (!hubProgress.stars[GAME_ID]) hubProgress.stars[GAME_ID] = 1;
+      localStorage.setItem("elfGamesProgress", JSON.stringify(hubProgress));
+
+      const unlockedList = JSON.parse(localStorage.getItem("elfGamesUnlocked") || "[]");
+      if (Array.isArray(unlockedList)) {
+        if (!unlockedList.includes(GAME_ID)) unlockedList.push(GAME_ID);
+        if (!unlockedList.includes(TROPHY_KEY)) unlockedList.push(TROPHY_KEY);
+        localStorage.setItem("elfGamesUnlocked", JSON.stringify(unlockedList));
+      }
+    } catch (e) {
+      // Ignore storage errors in restricted contexts
+    }
+  }
 }
+syncNfcTokenUnlock();
 
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 const wrapper = document.getElementById("gameWrapper");
 
 const scoreEl = document.getElementById("scoreVal");
-const speedEl = document.getElementById("speedVal");
-const livesEl = document.getElementById("livesVal");
+const levelEl = document.getElementById("levelVal");
+const hpHudEl = document.getElementById("hpHud");
+const scoutBtn = document.getElementById("scoutBtn");
+const musicToggleBtn = document.getElementById("musicToggleBtn");
 const startBestText = document.getElementById("startBestText");
 const startOverlay = document.getElementById("startOverlay");
 const endOverlay = document.getElementById("endOverlay");
+const endTitle = document.getElementById("endTitle");
 const newBestBadge = document.getElementById("newBestBadge");
 const starsDisplay = document.getElementById("starsDisplay");
 const endStats = document.getElementById("endStats");
 
-// Web Audio synthesizer for zero-asset sound effects
+// Web Audio SFX + Chiptune Jingle Bells Loop
 let audioCtx = null;
+let noiseBuffer = null;
+let musicMuted = localStorage.getItem(MUSIC_MUTE_KEY) === "true";
+let musicTimer = null;
+let musicStep = 0;
+
+function updateMusicBtn() {
+  musicToggleBtn.textContent = musicMuted ? "🔇" : "🎵";
+  musicToggleBtn.style.opacity = musicMuted ? "0.65" : "1";
+}
+updateMusicBtn();
+
 function initAudio() {
   if (!audioCtx) {
     audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const bufferSize = Math.floor(audioCtx.sampleRate * 0.08);
+    noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+    const output = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      output[i] = Math.random() * 2 - 1;
+    }
   }
   if (audioCtx.state === "suspended") {
     audioCtx.resume();
@@ -316,54 +442,266 @@ function playTone(freq, type, duration, gainVal = 0.14, slideTo = null) {
   osc.stop(now + duration);
 }
 
-function sfxPackToy() {
-  playTone(523.25, "triangle", 0.12, 0.15, 783.99);
-}
-
-function sfxGoldStar() {
-  playTone(659.25, "sine", 0.12, 0.16, 1046.5);
-  setTimeout(() => playTone(1046.5, "triangle", 0.18, 0.14, 1318.5), 75);
-}
-
-function sfxSpeedUp() {
-  playTone(440, "triangle", 0.1, 0.12);
-  setTimeout(() => playTone(554.37, "triangle", 0.1, 0.12), 80);
-  setTimeout(() => playTone(659.25, "triangle", 0.16, 0.14), 160);
-}
-
-function sfxBombOrMiss() {
-  playTone(170, "sawtooth", 0.28, 0.18, 55);
-}
-
-// Difficulty presets (base values; speed escalates endlessly every 5 points)
-const DIFFICULTIES = {
-  easy:   { lanes: 3, lives: 5, baseSpeed: 135, maxSpeed: 540, baseSpawn: 1.15, minSpawn: 0.34, bombChance: 0.18 },
-  medium: { lanes: 4, lives: 3, baseSpeed: 175, maxSpeed: 640, baseSpawn: 0.92, minSpawn: 0.27, bombChance: 0.24 },
-  hard:   { lanes: 5, lives: 3, baseSpeed: 215, maxSpeed: 740, baseSpawn: 0.76, minSpawn: 0.22, bombChance: 0.30 }
+const NOTE_FREQ = {
+  C3: 130.81, D3: 146.83, E3: 164.81, F3: 174.61, G3: 196.00, A3: 220.00,
+  C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.00, A4: 440.00, B4: 493.88, C5: 523.25
 };
 
+const MELODY_SEQ = [
+  "E4", null, "E4", null, "E4", null, null, null,
+  "E4", null, "E4", null, "E4", null, null, null,
+  "E4", null, "G4", null, "C4", null, "D4", null,
+  "E4", null, null, null, null, null, null, null,
+  "F4", null, "F4", null, "F4", null, "F4", null,
+  "F4", null, "E4", null, "E4", null, "E4", "E4",
+  "E4", null, "D4", null, "D4", null, "E4", null,
+  "D4", null, null, null, "G4", null, null, null,
+  "E4", null, "E4", null, "E4", null, null, null,
+  "E4", null, "E4", null, "E4", null, null, null,
+  "E4", null, "G4", null, "C4", null, "D4", null,
+  "E4", null, null, null, null, null, null, null,
+  "F4", null, "F4", null, "F4", null, "F4", null,
+  "F4", null, "E4", null, "E4", null, "E4", "E4",
+  "G4", null, "G4", null, "F4", null, "D4", null,
+  "C4", null, null, null, null, null, null, null
+];
+
+const BASS_SEQ = [
+  "C3", null, null, null, "G3", null, null, null,
+  "C3", null, null, null, "G3", null, null, null,
+  "C3", null, null, null, "G3", null, null, null,
+  "C3", null, "G3", null, "C3", null, null, null,
+  "F3", null, null, null, "C3", null, null, null,
+  "C3", null, null, null, "G3", null, null, null,
+  "D3", null, null, null, "G3", null, null, null,
+  "G3", null, "F3", null, "E3", null, "D3", null,
+  "C3", null, null, null, "G3", null, null, null,
+  "C3", null, null, null, "G3", null, null, null,
+  "C3", null, null, null, "G3", null, null, null,
+  "C3", null, "G3", null, "C3", null, null, null,
+  "F3", null, null, null, "C3", null, null, null,
+  "C3", null, null, null, "G3", null, null, null,
+  "G3", null, null, null, "G3", null, null, null,
+  "C3", null, "G3", null, "C3", null, null, null
+];
+
+function playMusicStep() {
+  if (musicMuted || gameState !== "playing" || !audioCtx) return;
+  const now = audioCtx.currentTime;
+  const idx = musicStep % MELODY_SEQ.length;
+
+  const melNote = MELODY_SEQ[idx];
+  if (melNote && NOTE_FREQ[melNote]) {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = "square";
+    osc.frequency.setValueAtTime(NOTE_FREQ[melNote], now);
+    gain.gain.setValueAtTime(0.032, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.15);
+  }
+
+  const bassNote = BASS_SEQ[idx];
+  if (bassNote && NOTE_FREQ[bassNote]) {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(NOTE_FREQ[bassNote], now);
+    gain.gain.setValueAtTime(0.05, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.23);
+  }
+
+  if (idx % 2 === 0 && noiseBuffer) {
+    const src = audioCtx.createBufferSource();
+    src.buffer = noiseBuffer;
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = "highpass";
+    filter.frequency.setValueAtTime(6800, now);
+    const gain = audioCtx.createGain();
+    gain.gain.setValueAtTime(idx % 4 === 0 ? 0.024 : 0.012, now);
+    gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.055);
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(audioCtx.destination);
+    src.start(now);
+    src.stop(now + 0.06);
+  }
+
+  musicStep++;
+}
+
+function startMusic() {
+  stopMusic();
+  if (musicMuted) return;
+  initAudio();
+  musicStep = 0;
+  playMusicStep();
+  musicTimer = setInterval(playMusicStep, 140);
+}
+
+function stopMusic() {
+  if (musicTimer) {
+    clearInterval(musicTimer);
+    musicTimer = null;
+  }
+}
+
+musicToggleBtn.addEventListener("click", (e) => {
+  e.stopPropagation();
+  musicMuted = !musicMuted;
+  localStorage.setItem(MUSIC_MUTE_KEY, String(musicMuted));
+  updateMusicBtn();
+  if (musicMuted) {
+    stopMusic();
+  } else if (gameState === "playing") {
+    startMusic();
+  }
+});
+
+function sfxThrow() {
+  playTone(250, "sine", 0.16, 0.14, 580);
+}
+
+function sfxBounce() {
+  playTone(392, "sine", 0.16, 0.18, 784);
+}
+
+function sfxPowerup() {
+  playTone(587.33, "sine", 0.11, 0.16, 880);
+  setTimeout(() => playTone(880, "triangle", 0.18, 0.16, 1174.66), 75);
+}
+
+function sfxWindGust() {
+  playTone(320, "sine", 0.35, 0.16, 620);
+  setTimeout(() => playTone(520, "sine", 0.28, 0.12, 260), 90);
+}
+
+function sfxExplosion() {
+  playTone(135, "sawtooth", 0.36, 0.22, 42);
+  setTimeout(() => playTone(220, "triangle", 0.24, 0.18, 65), 40);
+}
+
+function sfxShieldKnock() {
+  playTone(320, "triangle", 0.13, 0.16, 480);
+}
+
+function sfxHitElf() {
+  playTone(587.33, "triangle", 0.14, 0.18, 880);
+  setTimeout(() => playTone(880, "sine", 0.22, 0.18, 1174.66), 75);
+}
+
+function sfxLevelWin() {
+  playTone(523.25, "triangle", 0.14, 0.16, 659.25);
+  setTimeout(() => playTone(659.25, "triangle", 0.16, 0.16, 783.99), 100);
+  setTimeout(() => playTone(783.99, "sine", 0.26, 0.18, 1046.5), 200);
+}
+
+function sfxSplash() {
+  playTone(210, "sine", 0.22, 0.13, 110);
+}
+
+const DIFFICULTIES = {
+  easy: {
+    playerHp: 3,
+    aiScatter: 145,
+    aiImprovePerTurn: 12,
+    playerShieldCount: 4,
+    enemyShieldCount: 2,
+    aiCanUsePowerups: false,
+    aiCanUseHeart: false,
+    aiCalibratesFromLastShot: false
+  },
+  medium: {
+    playerHp: 2,
+    aiScatter: 85,
+    aiImprovePerTurn: 16,
+    playerShieldCount: 2,
+    enemyShieldCount: 4,
+    aiCanUsePowerups: true,
+    aiCanUseHeart: false,
+    aiCalibratesFromLastShot: false
+  },
+  hard: {
+    playerHp: 2,
+    aiScatter: 38,
+    aiImprovePerTurn: 20,
+    playerShieldCount: 2,
+    enemyShieldCount: 4,
+    aiCanUsePowerups: true,
+    aiCanUseHeart: true,
+    aiCalibratesFromLastShot: true
+  }
+};
+
+const SHIELD_PALETTES = [
+  { body: "#e53935", ribbon: "#ffd54f" },
+  { body: "#2e7d32", ribbon: "#ffffff" },
+  { body: "#1e88e5", ribbon: "#ffd54f" },
+  { body: "#8e24aa", ribbon: "#ffffff" },
+  { body: "#f4511e", ribbon: "#fff8e1" },
+  { body: "#00897b", ribbon: "#ffd54f" }
+];
+
+const POWERUP_TYPES = ["explosive", "wind", "triple", "shield", "heart"];
+const MAX_SHIELD_ROWS = 3;
+const SHIELD_COLS = 2;
+
 let currentDiff = "easy";
+let playerChar = localStorage.getItem(CHAR_STORAGE_KEY) || "boy";
 let gameState = "start";
 let score = 0;
-let lives = 3;
-let speedLevel = 1;
-let beltOffset = 0;
-let spawnTimer = 0;
+let level = 1;
+let turn = "player";
+let aiThinkTimer = 0;
+let aiShotsFiredThisLevel = 0;
+
+let activePowerup = null;
+let aiActivePowerup = null;
+let enemyWindTrap = null;
+let playerWindTrap = null;
+let shotsUntilNextPowerup = 2;
+
+let lastShotArc = [];
+let lastShotMeta = null;
+let aiLastShot = null;
+
 let lastTime = 0;
 let shakeTimer = 0;
+let levelClearTimer = 0;
 
-let items = [];
+// Valley World & Camera Panning
+let worldWidth = 900;
+let cameraX = 0;
+let cameraTargetX = 0;
+let scoutTimer = 0;
+let isPanningCamera = false;
+let panStartScreenX = 0;
+let panStartCamX = 0;
+
+let leftCliff = { x: 0, w: 175, topY: 500 };
+let rightCliff = { x: 700, w: 200, topY: 490 };
+let playerElf = null;
+let enemyElf = null;
+let shields = [];
+let obstacles = [];
+let bouncePads = [];
+let powerupOrbs = [];
+let blastRings = [];
+let snowballs = [];
 let particles = [];
 let popups = [];
+let snowflakes = [];
 
-const TOY_TYPES = [
-  { emoji: "🧸", color: "#ff7043", kind: "toy", points: 1 },
-  { emoji: "🚂", color: "#42a5f5", kind: "toy", points: 1 },
-  { emoji: "🤖", color: "#ab47bc", kind: "toy", points: 1 },
-  { emoji: "🦆", color: "#ffca28", kind: "toy", points: 1 },
-  { emoji: "🎁", color: "#ef5350", kind: "toy", points: 1 },
-  { emoji: "⭐", color: "#ffd54f", kind: "star", points: 3 }
-];
+let isAiming = false;
+let dragStart = null;
+let dragCurrent = null;
 
 function getBestScores() {
   try {
@@ -384,9 +722,40 @@ function saveBestScore(diff, newScore) {
   return { best: prev, isNew: false };
 }
 
-function refreshStartBest() {
+function refreshBestLabels() {
   const bests = getBestScores();
-  startBestText.textContent = `🏆 Best Score (${currentDiff.toUpperCase()}): ${bests[currentDiff] || 0}`;
+  const bestForDiff = bests[currentDiff] || 0;
+  startBestText.textContent = `🏆 Best Score (${currentDiff.toUpperCase()}): ${bestForDiff}`;
+  if (gameState === "gameover") {
+    endStats.textContent = `Score: ${score}  •  Level: ${level}/${MAX_LEVELS}  •  Best (${currentDiff.toUpperCase()}): ${bestForDiff}`;
+  }
+}
+
+function setDifficulty(diff) {
+  currentDiff = diff;
+  document.querySelectorAll(".diff-btn").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.diff === diff);
+  });
+  refreshBestLabels();
+}
+
+function setCharacter(charType) {
+  playerChar = charType;
+  localStorage.setItem(CHAR_STORAGE_KEY, charType);
+  document.querySelectorAll(".char-btn").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.char === charType);
+  });
+}
+
+function initBackdrop() {
+  const height = wrapper.clientHeight || 720;
+  snowflakes = Array.from({ length: 58 }, () => ({
+    x: Math.random() * worldWidth,
+    y: Math.random() * height,
+    r: 1.5 + Math.random() * 2.5,
+    speed: 25 + Math.random() * 45,
+    drift: Math.random() * Math.PI * 2
+  }));
 }
 
 function resizeCanvas() {
@@ -395,56 +764,61 @@ function resizeCanvas() {
   canvas.width = rect.width * dpr;
   canvas.height = rect.height * dpr;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  initBackdrop();
 }
 window.addEventListener("resize", resizeCanvas);
 resizeCanvas();
 
-// Difficulty buttons
 document.querySelectorAll(".diff-btn").forEach(btn => {
-  btn.addEventListener("click", () => {
-    document.querySelectorAll(".diff-btn").forEach(b => b.classList.remove("active"));
-    btn.classList.add("active");
-    currentDiff = btn.dataset.diff;
-    refreshStartBest();
-  });
+  btn.addEventListener("click", () => setDifficulty(btn.dataset.diff));
 });
-refreshStartBest();
+document.querySelectorAll(".char-btn").forEach(btn => {
+  btn.addEventListener("click", () => setCharacter(btn.dataset.char));
+});
+setCharacter(playerChar);
+refreshBestLabels();
 
-function getSpeedMultiplier() {
-  // Smooth continuous ramp + clear level step every 5 points
-  return 1 + (score * 0.022);
-}
-
-function getCurrentFallSpeed() {
-  const cfg = DIFFICULTIES[currentDiff];
-  return Math.min(cfg.maxSpeed, cfg.baseSpeed * getSpeedMultiplier());
-}
-
-function getCurrentSpawnInterval() {
-  const cfg = DIFFICULTIES[currentDiff];
-  return Math.max(cfg.minSpawn, cfg.baseSpawn / (1 + score * 0.018));
-}
+scoutBtn.addEventListener("click", (e) => {
+  e.stopPropagation();
+  if (gameState !== "playing" || snowballs.length > 0) return;
+  scoutTimer = 2.0;
+});
 
 function updateHud() {
   scoreEl.textContent = score;
-  speedEl.textContent = speedLevel;
-  livesEl.textContent = lives > 0 ? "❤️".repeat(lives) : "💔";
+  levelEl.textContent = level;
+  const pIcon = playerChar === "girl" ? "🧝‍♀️" : "🧝";
+  const eIcon = enemyElf && enemyElf.gender === "girl" ? "🧝‍♀️" : "😈";
+  const pHearts = playerElf && playerElf.hp > 0 ? "❤️".repeat(playerElf.hp) : "💔";
+  const eHearts = enemyElf && enemyElf.hp > 0 ? "❤️".repeat(enemyElf.hp) : "💥";
+
+  let pTags = "";
+  if (activePowerup === "explosive") pTags += "💥";
+  if (activePowerup === "triple") pTags += "⚡";
+  if (playerWindTrap) pTags += "🌪️";
+
+  let eTags = "";
+  if (aiActivePowerup === "explosive") eTags += "💥";
+  if (aiActivePowerup === "triple") eTags += "⚡";
+  if (enemyWindTrap) eTags += "🌪️";
+
+  hpHudEl.textContent = `${pIcon}${pHearts}${pTags} vs ${eIcon}${eHearts}${eTags}`;
 }
 
 function addPopup(x, y, text, color) {
-  popups.push({ x, y, text, color, life: 0.85, maxLife: 0.85 });
+  popups.push({ x, y, text, color, life: 1.15, maxLife: 1.15 });
 }
 
-function burstParticles(x, y, color, count = 14) {
+function burstParticles(x, y, color, count = 16) {
   for (let i = 0; i < count; i++) {
     const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
-    const speed = 90 + Math.random() * 190;
+    const speed = 75 + Math.random() * 195;
     particles.push({
       x,
       y,
       vx: Math.cos(angle) * speed,
-      vy: Math.sin(angle) * speed,
-      radius: 4 + Math.random() * 4,
+      vy: Math.sin(angle) * speed - 45,
+      radius: 3.5 + Math.random() * 4,
       color,
       life: 0.45 + Math.random() * 0.25,
       maxLife: 0.7
@@ -452,308 +826,1381 @@ function burstParticles(x, y, color, count = 14) {
   }
 }
 
-function spawnItem() {
+function spawnValleyPowerupOrb(forcedType = null) {
+  const height = wrapper.clientHeight || 720;
+  const minX = leftCliff.w + 70;
+  const maxX = rightCliff.x - 70;
+  if (maxX <= minX) return;
+
+  let spawnX = minX + Math.random() * (maxX - minX);
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const candidateX = minX + Math.random() * (maxX - minX);
+    const tooClose = powerupOrbs.some(o => !o.collected && Math.abs(o.x - candidateX) < 95);
+    if (!tooClose) {
+      spawnX = candidateX;
+      break;
+    }
+  }
+
+  const spawnY = height * (0.26 + Math.random() * 0.30);
+  const chosenType = forcedType || POWERUP_TYPES[Math.floor(Math.random() * POWERUP_TYPES.length)];
+
+  powerupOrbs.push({
+    x: spawnX,
+    baseY: spawnY,
+    y: spawnY,
+    r: 22,
+    type: chosenType,
+    phase: Math.random() * Math.PI * 2,
+    collected: false
+  });
+}
+
+function getShieldAnchor(side) {
+  if (side === "player") {
+    return { cliffEdgeX: playerElf.x + 16, floorY: leftCliff.topY, dir: 1 };
+  }
+  return { cliffEdgeX: enemyElf.x - 16, floorY: rightCliff.topY, dir: -1 };
+}
+
+function buildShieldWall(side, count) {
+  const { cliffEdgeX, floorY, dir } = getShieldAnchor(side);
+  const boxW = 30;
+  const boxH = 34;
+
+  for (let i = 0; i < count; i++) {
+    const col = i % SHIELD_COLS;
+    const row = Math.floor(i / SHIELD_COLS);
+    if (row >= MAX_SHIELD_ROWS) break;
+    const bx = cliffEdgeX + dir * (22 + col * 32);
+    const by = floorY - boxH / 2 - row * boxH;
+    shields.push({
+      owner: side,
+      col,
+      row,
+      x: bx,
+      y: by,
+      w: boxW,
+      h: boxH,
+      vx: 0,
+      vy: 0,
+      angle: 0,
+      angVel: 0,
+      knocked: false,
+      palette: SHIELD_PALETTES[(row * SHIELD_COLS + col) % SHIELD_PALETTES.length]
+    });
+  }
+}
+
+function addOrRepairShieldLayer(side) {
+  const { cliffEdgeX, floorY, dir } = getShieldAnchor(side);
+  const boxW = 30;
+  const boxH = 34;
+  const standing = shields.filter(s => s.owner === side && !s.knocked);
+
+  let added = 0;
+  for (let row = 0; row < MAX_SHIELD_ROWS && added < SHIELD_COLS; row++) {
+    for (let col = 0; col < SHIELD_COLS && added < SHIELD_COLS; col++) {
+      const occupied = standing.some(s => s.row === row && s.col === col);
+      if (!occupied) {
+        const bx = cliffEdgeX + dir * (22 + col * 32);
+        const by = floorY - boxH / 2 - row * boxH;
+        shields.push({
+          owner: side,
+          col,
+          row,
+          x: bx,
+          y: by,
+          w: boxW,
+          h: boxH,
+          vx: 0,
+          vy: 0,
+          angle: 0,
+          angVel: 0,
+          knocked: false,
+          palette: SHIELD_PALETTES[(row * SHIELD_COLS + col + level) % SHIELD_PALETTES.length]
+        });
+        added++;
+      }
+    }
+  }
+  return added;
+}
+
+function setupLevel(lvl) {
+  const viewW = wrapper.clientWidth || 400;
+  const height = wrapper.clientHeight || 720;
   const cfg = DIFFICULTIES[currentDiff];
-  const width = wrapper.clientWidth;
-  const laneWidth = width / cfg.lanes;
 
-  // Pick a lane that doesn't already have an item near the top
-  const candidateLanes = [];
-  for (let i = 0; i < cfg.lanes; i++) {
-    const laneCenter = laneWidth * (i + 0.5);
-    const crowded = items.some(it => it.lane === i && it.y < 110);
-    if (!crowded) candidateLanes.push(i);
-  }
-  if (candidateLanes.length === 0) return;
+  turn = "player";
+  aiThinkTimer = 0;
+  aiShotsFiredThisLevel = 0;
+  aiActivePowerup = null;
+  enemyWindTrap = null;
+  playerWindTrap = null;
+  aiLastShot = null;
+  shotsUntilNextPowerup = 2 + Math.floor(Math.random() * 2);
+  snowballs = [];
+  lastShotArc = [];
+  lastShotMeta = null;
+  levelClearTimer = 0;
+  isAiming = false;
+  isPanningCamera = false;
+  dragStart = null;
+  dragCurrent = null;
+  shields = [];
+  obstacles = [];
+  bouncePads = [];
+  powerupOrbs = [];
+  blastRings = [];
 
-  const lane = candidateLanes[Math.floor(Math.random() * candidateLanes.length)];
-  const x = laneWidth * (lane + 0.5);
-  const radius = Math.min(laneWidth * 0.34, 42);
-
-  const isBomb = Math.random() < cfg.bombChance;
-  if (isBomb) {
-    items.push({
-      lane,
-      x,
-      y: -radius,
-      radius,
-      kind: "bomb",
-      emoji: "💣",
-      color: "#263238",
-      points: 0,
-      wobble: Math.random() * Math.PI * 2
-    });
+  // Combine close-range duels with progressively farther distance duels up to Level 10
+  const isCloseSkirmish = lvl === 1 || lvl % 3 === 2;
+  if (isCloseSkirmish) {
+    worldWidth = Math.max(viewW * 1.18, viewW + 80);
   } else {
-    // 15% chance for Golden Star, otherwise random good toy
-    const pick = Math.random() < 0.15
-      ? TOY_TYPES[TOY_TYPES.length - 1]
-      : TOY_TYPES[Math.floor(Math.random() * (TOY_TYPES.length - 1))];
-
-    items.push({
-      lane,
-      x,
-      y: -radius,
-      radius,
-      kind: pick.kind,
-      emoji: pick.emoji,
-      color: pick.color,
-      points: pick.points,
-      wobble: Math.random() * Math.PI * 2
-    });
+    worldWidth = Math.min(viewW * 2.85, viewW * 1.65 + (lvl - 1) * 130);
   }
+  initBackdrop();
+
+  const leftW = 165;
+  const leftTopY = height * (0.66 + (Math.random() - 0.5) * 0.05);
+  leftCliff = { x: 0, w: leftW, topY: leftTopY };
+
+  const rightW = 185;
+  const rightX = worldWidth - rightW;
+  const rightTopY = height * (0.50 + Math.random() * 0.20);
+  rightCliff = { x: rightX, w: rightW, topY: rightTopY };
+
+  const keepHp = playerElf && playerElf.hp > 0 ? Math.min(cfg.playerHp, playerElf.hp) : cfg.playerHp;
+  playerElf = {
+    x: leftCliff.x + 56,
+    baseY: leftCliff.topY,
+    gender: playerChar,
+    hp: keepHp,
+    maxHp: cfg.playerHp,
+    throwTimer: 0,
+    hurtTimer: 0
+  };
+
+  const randomRivalGender = Math.random() < 0.5 ? "boy" : "girl";
+  enemyElf = {
+    x: rightCliff.x + rightW - 56,
+    baseY: rightCliff.topY,
+    gender: randomRivalGender,
+    hp: 2,
+    maxHp: 2,
+    throwTimer: 0,
+    hurtTimer: 0,
+    knockedOut: false
+  };
+
+  buildShieldWall("player", cfg.playerShieldCount);
+  buildShieldWall("enemy", cfg.enemyShieldCount);
+
+  const midX = (leftCliff.w + rightCliff.x) * 0.5;
+  const layout = (lvl - 1) % 4;
+
+  if (layout === 0) {
+    spawnValleyPowerupOrb("explosive");
+  } else if (layout === 1) {
+    const spireTop = height * 0.55;
+    obstacles.push({
+      x: midX - 20,
+      y: spireTop,
+      w: 40,
+      h: height - spireTop
+    });
+    spawnValleyPowerupOrb("wind");
+  } else if (layout === 2) {
+    bouncePads.push({
+      x: midX - 45,
+      y: height - 68,
+      w: 92,
+      h: 18,
+      boostVy: -680,
+      boostVx: 260
+    });
+    spawnValleyPowerupOrb("shield");
+  } else {
+    obstacles.push({
+      x: midX - 24,
+      y: 0,
+      w: 48,
+      h: height * 0.36
+    });
+    spawnValleyPowerupOrb("triple");
+  }
+
+  const maxCamX = Math.max(0, worldWidth - viewW);
+  cameraX = maxCamX;
+  cameraTargetX = 0;
+  scoutTimer = 1.45;
+
+  updateHud();
 }
 
 function startGame() {
   initAudio();
-  const cfg = DIFFICULTIES[currentDiff];
   score = 0;
-  lives = cfg.lives;
-  speedLevel = 1;
-  beltOffset = 0;
-  spawnTimer = 0.15;
-  items = [];
+  level = 1;
+  activePowerup = null;
+  aiActivePowerup = null;
+  enemyWindTrap = null;
+  playerWindTrap = null;
+  playerElf = null;
+  shakeTimer = 0;
   particles = [];
   popups = [];
-  shakeTimer = 0;
 
-  updateHud();
+  setupLevel(level);
   startOverlay.classList.add("hidden");
   endOverlay.classList.add("hidden");
   gameState = "playing";
+  startMusic();
   lastTime = performance.now();
   requestAnimationFrame(gameLoop);
 }
 
-function endGame() {
+function endGame(wonAllLevels = false) {
   gameState = "gameover";
+  isAiming = false;
+  isPanningCamera = false;
+  stopMusic();
   const { best, isNew } = saveBestScore(currentDiff, score);
-  refreshStartBest();
+  refreshBestLabels();
 
-  // Award 1 to 3 Christmas Stars in shared Trophy Hub progress
   const starsEarned = typeof ElfProgress !== "undefined"
-    ? ElfProgress.awardStars(GAME_ID, score, [15, 35, 60])
-    : (score >= 60 ? 3 : score >= 35 ? 2 : 1);
+    ? ElfProgress.awardStars(GAME_ID, score, [120, 260, 420])
+    : (wonAllLevels || score >= 420 ? 3 : score >= 260 ? 2 : 1);
 
+  endTitle.textContent = wonAllLevels
+    ? "🏆 All 10 Levels Won!"
+    : "Rival Elf Wins!";
   newBestBadge.classList.toggle("hidden", !isNew || score === 0);
   starsDisplay.textContent = "⭐".repeat(starsEarned) + "☆".repeat(3 - starsEarned);
-  endStats.textContent = `Toys Packed: ${score}  •  Best (${currentDiff.toUpperCase()}): ${best}  •  Max Speed: Lv ${speedLevel}`;
+  endStats.textContent = `Score: ${score}  •  Level: ${level}/${MAX_LEVELS}  •  Best (${currentDiff.toUpperCase()}): ${best}`;
   endOverlay.classList.remove("hidden");
 }
 
-function handleTap(clientX, clientY) {
-  if (gameState !== "playing") return;
-  initAudio();
+function getThrowVector() {
+  if (!dragStart || !dragCurrent) return null;
+  const dx = dragStart.x - dragCurrent.x;
+  const dy = dragStart.y - dragCurrent.y;
+  const maxPull = 155;
+  const pullDist = Math.min(maxPull, Math.hypot(dx, dy));
+  if (pullDist < 14) return null;
 
-  const rect = canvas.getBoundingClientRect();
-  const tapX = clientX - rect.left;
-  const tapY = clientY - rect.top;
+  const rawAngle = Math.atan2(dy, dx);
+  const minAng = -82 * (Math.PI / 180);
+  const maxAng = -10 * (Math.PI / 180);
+  const angle = Math.max(minAng, Math.min(maxAng, rawAngle));
 
-  // Check front-most item first with generous kid-friendly hit radius
-  for (let i = items.length - 1; i >= 0; i--) {
-    const item = items[i];
-    const hitRadius = item.radius * 1.32;
-    const dx = tapX - item.x;
-    const dy = tapY - item.y;
+  const powerPct = Math.round((pullDist / maxPull) * 100);
+  const speed = 340 + (pullDist / maxPull) * 880;
+  const deg = Math.round(-angle * (180 / Math.PI));
 
-    if (dx * dx + dy * dy <= hitRadius * hitRadius) {
-      items.splice(i, 1);
-
-      if (item.kind === "bomb") {
-        lives--;
-        shakeTimer = 0.25;
-        sfxBombOrMiss();
-        burstParticles(item.x, item.y, "#76ff03", 18);
-        addPopup(item.x, item.y, "💥 BOOM! -1 ❤️", "#ff5252");
-        updateHud();
-        if (lives <= 0) {
-          endGame();
-        }
-      } else {
-        score += item.points;
-        const newSpeedLevel = Math.floor(score / 5) + 1;
-        if (newSpeedLevel > speedLevel) {
-          speedLevel = newSpeedLevel;
-          sfxSpeedUp();
-          addPopup(wrapper.clientWidth / 2, 120, `⚡ SPEED UP! LEVEL ${speedLevel}`, "#ffd54f");
-        } else if (item.kind === "star") {
-          sfxGoldStar();
-        } else {
-          sfxPackToy();
-        }
-
-        burstParticles(item.x, item.y, item.color, item.kind === "star" ? 18 : 12);
-        addPopup(
-          item.x,
-          item.y,
-          item.kind === "star" ? "+3 ⭐" : "+1 🎁",
-          item.kind === "star" ? "#ffd54f" : "#69f0ae"
-        );
-        updateHud();
-      }
-      return;
-    }
-  }
+  return {
+    vx: Math.cos(angle) * speed,
+    vy: Math.sin(angle) * speed,
+    powerPct,
+    deg
+  };
 }
 
-// Direct pointerdown for instant mobile & desktop responsiveness
+function getCanvasCoords(e) {
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: e.clientX - rect.left,
+    y: e.clientY - rect.top
+  };
+}
+
 canvas.addEventListener("pointerdown", (e) => {
   e.preventDefault();
-  handleTap(e.clientX, e.clientY);
+  if (gameState !== "playing" || snowballs.length > 0 || levelClearTimer > 0) return;
+  initAudio();
+  const pos = getCanvasCoords(e);
+  scoutTimer = 0;
+
+  const worldTouchX = pos.x + cameraX;
+  const handX = playerElf.x + 12;
+  const handY = playerElf.baseY - 40;
+
+  if (turn === "player" && Math.hypot(worldTouchX - handX, pos.y - handY) <= 135) {
+    isAiming = true;
+    dragStart = pos;
+    dragCurrent = pos;
+  } else {
+    isPanningCamera = true;
+    panStartScreenX = pos.x;
+    panStartCamX = cameraX;
+  }
+});
+
+canvas.addEventListener("pointermove", (e) => {
+  if (gameState !== "playing") return;
+  const pos = getCanvasCoords(e);
+  if (isAiming) {
+    dragCurrent = pos;
+  } else if (isPanningCamera) {
+    const viewW = wrapper.clientWidth || 400;
+    const maxCamX = Math.max(0, worldWidth - viewW);
+    const deltaX = pos.x - panStartScreenX;
+    cameraX = Math.max(0, Math.min(maxCamX, panStartCamX - deltaX));
+    cameraTargetX = cameraX;
+  }
+});
+
+canvas.addEventListener("pointerup", () => {
+  if (gameState !== "playing") return;
+  if (isAiming) {
+    const vec = getThrowVector();
+    isAiming = false;
+
+    if (vec && turn === "player" && snowballs.length === 0) {
+      turn = "player_flying";
+      const pwr = activePowerup;
+      activePowerup = null;
+
+      lastShotArc = [];
+      lastShotMeta = { deg: vec.deg, powerPct: vec.powerPct };
+
+      let windVx = 0;
+      let windVy = 0;
+      if (playerWindTrap) {
+        windVx = playerWindTrap.vx;
+        windVy = playerWindTrap.vy;
+        sfxWindGust();
+        burstParticles(playerWindTrap.x, playerWindTrap.y, "#80deea", 22);
+        addPopup(playerWindTrap.x + 30, playerWindTrap.y - 35, "🌪️ RIVAL WIND GUST!", "#80deea");
+        playerWindTrap = null;
+      }
+
+      shotsUntilNextPowerup--;
+      if (shotsUntilNextPowerup <= 0) {
+        const activeOrbs = powerupOrbs.filter(o => !o.collected).length;
+        if (activeOrbs < 2) {
+          spawnValleyPowerupOrb();
+        }
+        shotsUntilNextPowerup = 2 + Math.floor(Math.random() * 2);
+      }
+
+      updateHud();
+
+      const handX = playerElf.x + 12;
+      const handY = playerElf.baseY - 40;
+      playerElf.throwTimer = 0.35;
+
+      if (pwr === "triple") {
+        [-75, 0, 75].forEach(offsetVy => {
+          snowballs.push({
+            owner: "player",
+            x: handX,
+            y: handY,
+            prevX: handX,
+            prevY: handY,
+            vx: vec.vx + windVx,
+            vy: vec.vy + offsetVy + windVy,
+            r: 10,
+            explosive: false,
+            bounced: false,
+            trail: []
+          });
+        });
+      } else {
+        snowballs.push({
+          owner: "player",
+          x: handX,
+          y: handY,
+          prevX: handX,
+          prevY: handY,
+          vx: vec.vx + windVx,
+          vy: vec.vy + windVy,
+          r: pwr === "explosive" ? 13 : 10,
+          explosive: pwr === "explosive",
+          bounced: false,
+          trail: []
+        });
+      }
+      sfxThrow();
+    }
+    dragStart = null;
+    dragCurrent = null;
+  }
+  isPanningCamera = false;
+});
+
+canvas.addEventListener("pointercancel", () => {
+  isAiming = false;
+  isPanningCamera = false;
+  dragStart = null;
+  dragCurrent = null;
 });
 
 document.getElementById("startBtn").addEventListener("click", startGame);
 document.getElementById("restartBtn").addEventListener("click", startGame);
 
-function update(dt) {
-  const width = wrapper.clientWidth;
-  const height = wrapper.clientHeight;
-  const fallSpeed = getCurrentFallSpeed();
+function distToSegment(px, py, x1, y1, x2, y2) {
+  const l2 = (x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1);
+  if (l2 === 0) return Math.hypot(px - x1, py - y1);
+  let t = ((px - x1) * (x2 - x1) + (py - y1) * (y2 - y1)) / l2;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(px - (x1 + t * (x2 - x1)), py - (y1 + t * (y2 - y1)));
+}
 
-  beltOffset = (beltOffset + fallSpeed * dt) % 48;
-  if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - dt);
+function launchEnemySnowball() {
+  const cfg = DIFFICULTIES[currentDiff];
+  const gravity = 540;
+  const startX = enemyElf.x - 12;
+  const startY = enemyElf.baseY - 40;
 
-  spawnTimer -= dt;
-  if (spawnTimer <= 0) {
-    spawnItem();
-    spawnTimer = getCurrentSpawnInterval();
+  const standingPlayerShields = shields.filter(s => s.owner === "player" && !s.knocked);
+  let targetX = playerElf.x;
+  let targetY = playerElf.baseY - 30;
+  if (standingPlayerShields.length > 0) {
+    const frontShield = standingPlayerShields.reduce((a, b) => (b.x > a.x ? b : a), standingPlayerShields[0]);
+    targetX = frontShield.x;
+    targetY = frontShield.y;
   }
 
-  // Update falling items
-  for (let i = items.length - 1; i >= 0; i--) {
-    const item = items[i];
-    item.y += fallSpeed * dt;
-    item.wobble += dt * 4;
+  let vx, vy;
+  const flightTime = Math.max(0.85, Math.min(1.95, Math.abs(targetX - startX) / 460));
 
-    // Reached bottom chute without being tapped
-    if (item.y - item.radius > height - 38) {
-      items.splice(i, 1);
-      if (item.kind !== "bomb") {
-        lives--;
-        shakeTimer = 0.2;
-        sfxBombOrMiss();
-        addPopup(item.x, height - 65, "MISSED! -1 ❤️", "#ff8a80");
-        updateHud();
-        if (lives <= 0) {
-          endGame();
-          return;
-        }
+  if (cfg.aiCalibratesFromLastShot && aiLastShot && aiShotsFiredThisLevel > 0) {
+    const missErrorX = aiLastShot.targetX - aiLastShot.landX;
+    const velocityCorrection = (missErrorX * 0.78) / flightTime;
+    vx = aiLastShot.vx + velocityCorrection + (Math.random() - 0.5) * 18;
+    vy = aiLastShot.vy + (Math.random() - 0.5) * 14;
+  } else {
+    let scatter = Math.max(16, cfg.aiScatter - aiShotsFiredThisLevel * cfg.aiImprovePerTurn);
+    const aimX = targetX + (Math.random() - 0.5) * scatter * 2;
+    const aimY = targetY + (Math.random() - 0.5) * scatter * 0.7;
+    const dx = aimX - startX;
+    const dy = aimY - startY;
+    vx = dx / flightTime;
+    vy = (dy - 0.5 * gravity * flightTime * flightTime) / flightTime;
+  }
+
+  if (enemyWindTrap) {
+    vx += enemyWindTrap.vx + (Math.random() - 0.5) * 95;
+    vy += enemyWindTrap.vy;
+    sfxWindGust();
+    burstParticles(enemyWindTrap.x, enemyWindTrap.y, "#80deea", 22);
+    addPopup(enemyWindTrap.x, enemyWindTrap.y - 35, "🌪️ WIND GUST DEFLECTED SHOT!", "#80deea");
+    enemyWindTrap = null;
+    updateHud();
+  }
+
+  aiShotsFiredThisLevel++;
+  aiLastShot = { vx, vy, landX: targetX, targetX };
+
+  const aiPwr = aiActivePowerup;
+  aiActivePowerup = null;
+  updateHud();
+
+  enemyElf.throwTimer = 0.35;
+  if (aiPwr === "triple") {
+    [-75, 0, 75].forEach(offsetVy => {
+      snowballs.push({
+        owner: "enemy",
+        x: startX,
+        y: startY,
+        prevX: startX,
+        prevY: startY,
+        vx,
+        vy: vy + offsetVy,
+        r: 10,
+        explosive: false,
+        bounced: false,
+        trail: []
+      });
+    });
+  } else {
+    snowballs.push({
+      owner: "enemy",
+      x: startX,
+      y: startY,
+      prevX: startX,
+      prevY: startY,
+      vx,
+      vy,
+      r: aiPwr === "explosive" ? 13 : 10,
+      explosive: aiPwr === "explosive",
+      bounced: false,
+      trail: []
+    });
+  }
+  sfxThrow();
+}
+
+function knockShieldBox(s, impulseVx) {
+  if (s.knocked) return;
+  s.knocked = true;
+  s.vx = impulseVx;
+  s.vy = -170 - Math.random() * 80;
+  s.angVel = (impulseVx >= 0 ? 1 : -1) * (5 + Math.random() * 3);
+  sfxShieldKnock();
+  burstParticles(s.x, s.y, s.palette.body, 14);
+  if (s.owner === "enemy") {
+    score += 5;
+    updateHud();
+    addPopup(s.x, s.y - 18, "🎁 SHIELD DOWN! +5", "#69f0ae");
+  } else {
+    addPopup(s.x, s.y - 18, "💥 SHIELD BROKEN!", "#ff8a80");
+  }
+}
+
+function triggerExplosiveBlast(bx, by, owner) {
+  const height = wrapper.clientHeight || 720;
+  sfxExplosion();
+  shakeTimer = 0.35;
+  blastRings.push({ x: bx, y: by, r: 10, maxR: 155, life: 0.45, maxLife: 0.45 });
+  burstParticles(bx, by, "#ff5252", 26);
+  burstParticles(bx, by, "#ffd54f", 20);
+
+  for (const s of shields) {
+    if (!s.knocked && Math.hypot(bx - s.x, by - s.y) <= 155) {
+      knockShieldBox(s, s.x >= bx ? 220 : -220);
+    }
+  }
+
+  if (owner === "player" && enemyElf && !enemyElf.knockedOut) {
+    const eCenterY = enemyElf.baseY - 32;
+    if (Math.hypot(bx - enemyElf.x, by - eCenterY) <= 155) {
+      damageEnemyElf(25, "💥 BLAST HIT! +25");
+    } else {
+      addPopup(bx, Math.max(85, Math.min(height - 70, by - 16)), "💥 BOOM! (Too Far)", "#ff8a80");
+    }
+  } else if (owner === "enemy" && playerElf && playerElf.hp > 0) {
+    const pCenterY = playerElf.baseY - 32;
+    if (Math.hypot(bx - playerElf.x, by - pCenterY) <= 155) {
+      damagePlayerElf();
+    } else {
+      addPopup(bx, Math.max(85, Math.min(height - 70, by - 16)), "💥 RIVAL BOOM!", "#ff8a80");
+    }
+  }
+}
+
+function damageEnemyElf(pts, label) {
+  if (!enemyElf || enemyElf.knockedOut) return;
+  enemyElf.hp = Math.max(0, enemyElf.hp - 1);
+  enemyElf.hurtTimer = 0.5;
+  score += pts;
+  updateHud();
+  sfxHitElf();
+  burstParticles(enemyElf.x, enemyElf.baseY - 32, "#ffd54f", 22);
+  addPopup(enemyElf.x, enemyElf.baseY - 68, label, "#ffd54f");
+
+  if (enemyElf.hp <= 0) {
+    enemyElf.knockedOut = true;
+    levelClearTimer = 1.75;
+    sfxLevelWin();
+    if (level >= MAX_LEVELS) {
+      const grandBonus = 100 + playerElf.hp * 25;
+      score += grandBonus;
+      updateHud();
+      addPopup(enemyElf.x - 20, enemyElf.baseY - 108, `👑 FINAL VICTORY! +${grandBonus}`, "#ffd54f");
+    } else {
+      const clearBonus = 20 + level * 5;
+      score += clearBonus;
+      updateHud();
+      addPopup(enemyElf.x - 20, enemyElf.baseY - 105, `🏆 LEVEL ${level}/${MAX_LEVELS} WON! +${clearBonus}`, "#69f0ae");
+    }
+  }
+}
+
+function damagePlayerElf() {
+  if (!playerElf || playerElf.hp <= 0) return;
+  playerElf.hp = Math.max(0, playerElf.hp - 1);
+  playerElf.hurtTimer = 0.5;
+  shakeTimer = 0.3;
+  updateHud();
+  sfxHitElf();
+  burstParticles(playerElf.x, playerElf.baseY - 32, "#ff5252", 22);
+  addPopup(playerElf.x, playerElf.baseY - 68, "❄️ DIRECT HIT! -1 ❤️", "#ff5252");
+}
+
+function applyCollectedPowerup(collector, orb) {
+  const cfg = DIFFICULTIES[currentDiff];
+  orb.collected = true;
+  burstParticles(orb.x, orb.y, "#ffd54f", 18);
+
+  if (collector === "player") {
+    if (orb.type === "explosive") {
+      sfxPowerup();
+      activePowerup = "explosive";
+      score += 5;
+      addPopup(orb.x, orb.y - 16, "💥 EXPLOSIVE ROUND READY! (+5)", "#ff8a80");
+    } else if (orb.type === "wind") {
+      sfxWindGust();
+      const gustDir = Math.random() < 0.5 ? -1 : 1;
+      enemyWindTrap = {
+        x: enemyElf.x - 46,
+        y: enemyElf.baseY - 46,
+        vx: gustDir * (145 + Math.random() * 65),
+        vy: -135 - Math.random() * 75,
+        phase: 0
+      };
+      score += 5;
+      addPopup(orb.x, orb.y - 16, "🌪️ WIND GUST SENT TO RIVAL! (+5)", "#80deea");
+    } else if (orb.type === "triple") {
+      sfxPowerup();
+      activePowerup = "triple";
+      score += 5;
+      addPopup(orb.x, orb.y - 16, "⚡ TRIPLE SPLIT READY! (+5)", "#ffd54f");
+    } else if (orb.type === "shield") {
+      sfxPowerup();
+      const added = addOrRepairShieldLayer("player");
+      score += 5;
+      addPopup(
+        orb.x,
+        orb.y - 16,
+        added > 0 ? `🎁 +${added} SHIELD BOXES! (+5)` : "🎁 MAX 3 ROWS! (+5)",
+        "#69f0ae"
+      );
+    } else if (orb.type === "heart") {
+      sfxPowerup();
+      if (playerElf.hp < playerElf.maxHp) {
+        playerElf.hp = Math.min(playerElf.maxHp, playerElf.hp + 1);
+        score += 5;
+        addPopup(orb.x, orb.y - 16, "❤️ +1 HEART RESTORED! (+5)", "#69f0ae");
+      } else {
+        score += 10;
+        addPopup(orb.x, orb.y - 16, "❤️ FULL HEARTS BONUS! +10", "#ffd54f");
+      }
+    }
+  } else {
+    if (orb.type === "explosive") {
+      sfxPowerup();
+      aiActivePowerup = "explosive";
+      addPopup(orb.x, orb.y - 16, "😈 RIVAL GOT EXPLOSIVE!", "#ff8a80");
+    } else if (orb.type === "wind") {
+      sfxWindGust();
+      const gustDir = Math.random() < 0.5 ? -1 : 1;
+      playerWindTrap = {
+        x: playerElf.x + 46,
+        y: playerElf.baseY - 46,
+        vx: gustDir * (120 + Math.random() * 55),
+        vy: -115 - Math.random() * 60,
+        phase: 0
+      };
+      addPopup(orb.x, orb.y - 16, "😈 RIVAL SENT WIND GUST!", "#80deea");
+    } else if (orb.type === "triple") {
+      sfxPowerup();
+      aiActivePowerup = "triple";
+      addPopup(orb.x, orb.y - 16, "😈 RIVAL GOT TRIPLE SPLIT!", "#ffd54f");
+    } else if (orb.type === "shield") {
+      sfxPowerup();
+      const added = addOrRepairShieldLayer("enemy");
+      addPopup(orb.x, orb.y - 16, added > 0 ? "😈 RIVAL ADDED SHIELDS!" : "😈 RIVAL MAX SHIELDS!", "#ff8a80");
+    } else if (orb.type === "heart" && cfg.aiCanUseHeart) {
+      sfxPowerup();
+      if (enemyElf.hp < enemyElf.maxHp) {
+        enemyElf.hp = Math.min(enemyElf.maxHp, enemyElf.hp + 1);
+        addPopup(orb.x, orb.y - 16, "😈 RIVAL HEALED +1 ❤️!", "#ff5252");
+      } else {
+        addPopup(orb.x, orb.y - 16, "😈 RIVAL AT FULL ❤️!", "#ffd54f");
+      }
+    }
+  }
+  updateHud();
+}
+
+function update(dt) {
+  const viewW = wrapper.clientWidth || 400;
+  const height = wrapper.clientHeight || 720;
+  const cfg = DIFFICULTIES[currentDiff];
+  const gravity = 540;
+  const maxCamX = Math.max(0, worldWidth - viewW);
+
+  if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - dt);
+  if (playerElf.throwTimer > 0) playerElf.throwTimer = Math.max(0, playerElf.throwTimer - dt);
+  if (playerElf.hurtTimer > 0) playerElf.hurtTimer = Math.max(0, playerElf.hurtTimer - dt);
+  if (enemyElf.throwTimer > 0) enemyElf.throwTimer = Math.max(0, enemyElf.throwTimer - dt);
+  if (enemyElf.hurtTimer > 0) enemyElf.hurtTimer = Math.max(0, enemyElf.hurtTimer - dt);
+  if (enemyWindTrap) enemyWindTrap.phase += dt * 7;
+  if (playerWindTrap) playerWindTrap.phase += dt * 7;
+
+  if (snowballs.length > 0) {
+    const activeBall = snowballs[0];
+    cameraTargetX = Math.max(0, Math.min(maxCamX, activeBall.x - viewW * 0.48));
+    cameraX += (cameraTargetX - cameraX) * Math.min(1, dt * 8.5);
+  } else if (scoutTimer > 0) {
+    scoutTimer -= dt;
+    cameraTargetX = maxCamX;
+    cameraX += (cameraTargetX - cameraX) * Math.min(1, dt * 5);
+  } else if (turn === "ai_thinking") {
+    cameraTargetX = maxCamX;
+    cameraX += (cameraTargetX - cameraX) * Math.min(1, dt * 4.5);
+  } else if (!isPanningCamera && !isAiming && levelClearTimer === 0) {
+    cameraTargetX = 0;
+    cameraX += (cameraTargetX - cameraX) * Math.min(1, dt * 3.8);
+  }
+
+  snowflakes.forEach(f => {
+    f.y += f.speed * dt;
+    f.drift += dt * 2;
+    f.x += Math.sin(f.drift) * 14 * dt;
+    if (f.y > height) {
+      f.y = -5;
+      f.x = Math.random() * worldWidth;
+    }
+    if (f.x < 0) f.x += worldWidth;
+    if (f.x > worldWidth) f.x -= worldWidth;
+  });
+
+  powerupOrbs.forEach(orb => {
+    if (!orb.collected) {
+      orb.phase += dt * 3.2;
+      orb.y = orb.baseY + Math.sin(orb.phase) * 7;
+    }
+  });
+
+  for (let i = shields.length - 1; i >= 0; i--) {
+    const s = shields[i];
+    if (s.knocked) {
+      s.vy += gravity * dt;
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.angle += s.angVel * dt;
+      if (s.y > height + 60) {
+        shields.splice(i, 1);
       }
     }
   }
 
-  // Update particles
-  for (let i = particles.length - 1; i >= 0; i--) {
-    const p = particles[i];
-    p.x += p.vx * dt;
-    p.y += p.vy * dt;
-    p.vy += 260 * dt;
-    p.life -= dt;
-    if (p.life <= 0) particles.splice(i, 1);
+  if (turn === "ai_thinking" && snowballs.length === 0 && levelClearTimer === 0) {
+    aiThinkTimer -= dt;
+    if (aiThinkTimer <= 0) {
+      turn = "ai_flying";
+      launchEnemySnowball();
+    }
   }
 
-  // Update floating popups
+  for (let i = snowballs.length - 1; i >= 0; i--) {
+    const b = snowballs[i];
+    b.prevX = b.x;
+    b.prevY = b.y;
+    b.trail.push({ x: b.x, y: b.y });
+    if (b.owner === "player" && i === 0) lastShotArc.push({ x: b.x, y: b.y });
+
+    b.vy += gravity * dt;
+    b.x += b.vx * dt;
+    b.y += b.vy * dt;
+
+    for (const orb of powerupOrbs) {
+      if (orb.collected) continue;
+      if (b.owner === "enemy") {
+        if (!cfg.aiCanUsePowerups) continue;
+        if (orb.type === "heart" && !cfg.aiCanUseHeart) continue;
+      }
+      const dist = distToSegment(orb.x, orb.y, b.prevX, b.prevY, b.x, b.y);
+      if (dist <= orb.r + b.r) {
+        applyCollectedPowerup(b.owner, orb);
+      }
+    }
+
+    for (const pad of bouncePads) {
+      if (
+        b.x + b.r > pad.x &&
+        b.x - b.r < pad.x + pad.w &&
+        b.y + b.r >= pad.y &&
+        b.y - b.r <= pad.y + pad.h &&
+        b.vy > 0
+      ) {
+        b.y = pad.y - b.r;
+        b.vy = pad.boostVy;
+        b.vx = b.owner === "player" ? Math.max(b.vx * 0.85, pad.boostVx) : Math.min(b.vx * 0.85, -pad.boostVx);
+        b.bounced = true;
+        sfxBounce();
+        burstParticles(b.x, pad.y, "#ffd54f", 14);
+        addPopup(b.x, pad.y - 16, "🍬 CANDY BOUNCE!", "#ffd54f");
+      }
+    }
+
+    let hitHandled = false;
+    for (const s of shields) {
+      if (s.knocked || s.owner === b.owner) continue;
+
+      if (
+        b.x + b.r > s.x - s.w / 2 &&
+        b.x - b.r < s.x + s.w / 2 &&
+        b.y + b.r > s.y - s.h / 2 &&
+        b.y - b.r < s.y + s.h / 2
+      ) {
+        if (b.owner === "enemy" && aiLastShot) aiLastShot.landX = b.x;
+        if (b.explosive) {
+          triggerExplosiveBlast(b.x, b.y, b.owner);
+        } else {
+          knockShieldBox(s, b.vx * 0.45);
+        }
+        snowballs.splice(i, 1);
+        hitHandled = true;
+        break;
+      }
+    }
+    if (hitHandled) continue;
+
+    if (b.owner === "player" && enemyElf && !enemyElf.knockedOut) {
+      const eCenterY = enemyElf.baseY - 32;
+      const dist = distToSegment(enemyElf.x, eCenterY, b.prevX, b.prevY, b.x, b.y);
+      if (dist <= 24 + b.r) {
+        if (b.explosive) {
+          triggerExplosiveBlast(b.x, b.y, "player");
+        } else {
+          const bonus = b.bounced ? 35 : 25;
+          damageEnemyElf(bonus, b.bounced ? `🍬 TRICK HIT! +${bonus}` : `❄️ DIRECT HIT! +${bonus}`);
+        }
+        snowballs.splice(i, 1);
+        continue;
+      }
+    } else if (b.owner === "enemy" && playerElf && playerElf.hp > 0) {
+      const pCenterY = playerElf.baseY - 32;
+      const dist = distToSegment(playerElf.x, pCenterY, b.prevX, b.prevY, b.x, b.y);
+      if (dist <= 24 + b.r) {
+        if (aiLastShot) aiLastShot.landX = b.x;
+        if (b.explosive) {
+          triggerExplosiveBlast(b.x, b.y, "enemy");
+        } else {
+          damagePlayerElf();
+        }
+        snowballs.splice(i, 1);
+        continue;
+      }
+    }
+
+    let crashed = false;
+    for (const obs of obstacles) {
+      if (
+        b.x + b.r > obs.x &&
+        b.x - b.r < obs.x + obs.w &&
+        b.y + b.r > obs.y &&
+        b.y - b.r < obs.y + obs.h
+      ) {
+        crashed = true;
+        break;
+      }
+    }
+
+    const hitLeftCliff = b.owner === "enemy" && b.x - b.r <= leftCliff.w && b.y + b.r >= leftCliff.topY;
+    const hitRightCliff = b.owner === "player" && b.x + b.r >= rightCliff.x && b.y + b.r >= rightCliff.topY;
+    const outOfBounds = b.y > height - 28 || b.x > worldWidth + 30 || b.x < -30;
+
+    if (crashed || hitLeftCliff || hitRightCliff || outOfBounds) {
+      if (b.owner === "enemy" && aiLastShot) aiLastShot.landX = b.x;
+      if (b.explosive) {
+        triggerExplosiveBlast(b.x, b.y, b.owner);
+      } else {
+        const splashX = Math.max(20, Math.min(worldWidth - 20, b.x));
+        const splashY = Math.min(height - 34, b.y);
+        burstParticles(splashX, splashY, "#bae6fd", 14);
+        sfxSplash();
+        addPopup(splashX, Math.max(80, splashY - 14), crashed ? "❄️ BLOCKED!" : "SPLASH!", "#90caf9");
+      }
+      snowballs.splice(i, 1);
+    }
+  }
+
+  if (snowballs.length === 0 && levelClearTimer === 0) {
+    if (playerElf && playerElf.hp <= 0) {
+      endGame(false);
+      return;
+    }
+    if (turn === "player_flying") {
+      turn = "ai_thinking";
+      aiThinkTimer = 0.85;
+    } else if (turn === "ai_flying") {
+      turn = "player";
+    }
+  }
+
+  for (let i = blastRings.length - 1; i >= 0; i--) {
+    const br = blastRings[i];
+    br.life -= dt;
+    br.r = br.maxR * (1 - br.life / br.maxLife);
+    if (br.life <= 0) blastRings.splice(i, 1);
+  }
+
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const pt = particles[i];
+    pt.x += pt.vx * dt;
+    pt.y += pt.vy * dt;
+    pt.vy += 290 * dt;
+    pt.life -= dt;
+    if (pt.life <= 0) particles.splice(i, 1);
+  }
+
   for (let i = popups.length - 1; i >= 0; i--) {
     const pop = popups[i];
-    pop.y -= 55 * dt;
+    pop.y -= 48 * dt;
     pop.life -= dt;
     if (pop.life <= 0) popups.splice(i, 1);
   }
+
+  // Advance to next level or trigger 10-level Victory!
+  if (levelClearTimer > 0) {
+    levelClearTimer -= dt;
+    if (levelClearTimer <= 0) {
+      if (level >= MAX_LEVELS) {
+        endGame(true);
+        return;
+      }
+      level++;
+      setupLevel(level);
+    }
+  }
+}
+
+function drawElfCharacter(elf, isPlayer) {
+  if (!elf) return;
+  const isGirl = elf.gender === "girl";
+  ctx.save();
+  ctx.translate(elf.x, elf.baseY);
+  if (!isPlayer) ctx.scale(-1, 1);
+  if (elf.knockedOut) {
+    ctx.rotate(-Math.PI * 0.48);
+  } else if (elf.hurtTimer > 0) {
+    ctx.translate(Math.sin(elf.hurtTimer * 45) * 4, 0);
+  }
+
+  ctx.fillStyle = isGirl ? "#b71c1c" : "#3e2723";
+  ctx.beginPath();
+  ctx.roundRect(-11, -8, 10, 8, 3);
+  ctx.roundRect(2, -8, 10, 8, 3);
+  ctx.fill();
+
+  if (isGirl) {
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(-8, -14, 5, 6);
+    ctx.fillRect(4, -14, 5, 6);
+    ctx.fillStyle = "#e53935";
+    ctx.fillRect(-8, -12, 5, 2);
+    ctx.fillRect(4, -12, 5, 2);
+  }
+
+  ctx.fillStyle = isPlayer ? "#2e7d32" : "#ad1457";
+  if (isGirl) {
+    ctx.beginPath();
+    ctx.moveTo(-10, -32);
+    ctx.lineTo(10, -32);
+    ctx.lineTo(15, -13);
+    ctx.lineTo(-15, -13);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(-15, -15, 30, 3);
+  } else {
+    ctx.beginPath();
+    ctx.roundRect(-12, -32, 24, 25, 6);
+    ctx.fill();
+  }
+
+  ctx.fillStyle = "#1b263b";
+  ctx.fillRect(-11, -22, 22, 4);
+  ctx.fillStyle = "#ffd54f";
+  ctx.fillRect(-3, -23, 6, 6);
+
+  if (isGirl) {
+    ctx.fillStyle = "#6d4c41";
+    ctx.beginPath();
+    ctx.arc(-11, -40, 4.5, 0, Math.PI * 2);
+    ctx.arc(-13, -34, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = isPlayer ? "#ff1744" : "#ffd54f";
+    ctx.beginPath();
+    ctx.arc(-10, -45, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.fillStyle = "#ffcc80";
+  ctx.beginPath();
+  ctx.arc(0, -42, 11, 0, Math.PI * 2);
+  ctx.fill();
+
+  if (isGirl) {
+    ctx.fillStyle = "rgba(255, 82, 82, 0.45)";
+    ctx.beginPath();
+    ctx.arc(4, -39, 2.8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.fillStyle = "#1b263b";
+  ctx.beginPath();
+  ctx.arc(5, -43, 2, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = isPlayer ? "#e53935" : "#4a148c";
+  ctx.beginPath();
+  ctx.moveTo(-12, -49);
+  ctx.lineTo(-4, -68);
+  ctx.lineTo(12, -49);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(-12, -52, 24, 4);
+  ctx.beginPath();
+  ctx.arc(-4, -68, 3.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = isPlayer ? "#43a047" : "#c2185b";
+  ctx.lineWidth = 6;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(2, -28);
+  if ((isPlayer && isAiming) || (!isPlayer && turn === "ai_thinking")) {
+    ctx.lineTo(-12, -36);
+  } else if (elf.throwTimer > 0) {
+    ctx.lineTo(18, -38);
+  } else {
+    ctx.lineTo(10, -24);
+  }
+  ctx.stroke();
+
+  ctx.restore();
+
+  if (!elf.knockedOut) {
+    ctx.font = "14px 'Segoe UI', Arial, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("❤️".repeat(elf.hp), elf.x, elf.baseY - 78);
+  }
+}
+
+function drawWindVortex(trap) {
+  if (!trap) return;
+  ctx.save();
+  ctx.translate(trap.x, trap.y);
+  ctx.strokeStyle = "rgba(128, 222, 234, 0.85)";
+  ctx.lineWidth = 3;
+  for (let wIdx = 0; wIdx < 3; wIdx++) {
+    const yOff = (wIdx - 1) * 14;
+    const xShift = Math.sin(trap.phase + wIdx) * 8;
+    ctx.beginPath();
+    ctx.moveTo(-22 + xShift, yOff);
+    ctx.bezierCurveTo(-8 + xShift, yOff - 10, 8 + xShift, yOff + 10, 22 + xShift, yOff);
+    ctx.stroke();
+  }
+  ctx.font = "16px 'Segoe UI', Arial, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("🌪️", 0, -24);
+  ctx.restore();
 }
 
 function draw() {
-  const width = wrapper.clientWidth;
-  const height = wrapper.clientHeight;
-  const cfg = DIFFICULTIES[currentDiff];
-  const laneWidth = width / cfg.lanes;
+  const viewW = wrapper.clientWidth || 400;
+  const height = wrapper.clientHeight || 720;
 
   ctx.save();
   if (shakeTimer > 0) {
-    const mag = 7 * (shakeTimer / 0.25);
+    const mag = 7 * (shakeTimer / 0.35);
     ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
   }
 
-  // Background workshop wall
-  ctx.fillStyle = "#162c4e";
-  ctx.fillRect(0, 0, width, height);
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
+  skyGrad.addColorStop(0, "#081226");
+  skyGrad.addColorStop(0.55, "#15325b");
+  skyGrad.addColorStop(1, "#1e4478");
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, viewW, height);
 
-  // Draw conveyor belt lanes
-  for (let i = 0; i < cfg.lanes; i++) {
-    const lx = i * laneWidth;
-    ctx.fillStyle = i % 2 === 0 ? "#243b5e" : "#1e3352";
-    ctx.fillRect(lx + 4, 0, laneWidth - 8, height);
-
-    // Animated conveyor slats
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.08)";
-    ctx.lineWidth = 3;
-    for (let y = beltOffset - 48; y < height; y += 48) {
-      ctx.beginPath();
-      ctx.moveTo(lx + 10, y);
-      ctx.lineTo(lx + laneWidth - 10, y);
-      ctx.stroke();
-    }
-
-    // Lane rails
-    ctx.strokeStyle = "rgba(144, 202, 249, 0.25)";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(lx + 4, 0, laneWidth - 8, height);
-  }
-
-  // Bottom danger drop-off zone
-  const dropY = height - 42;
-  ctx.fillStyle = "rgba(229, 57, 53, 0.25)";
-  ctx.fillRect(0, dropY, width, 42);
-  ctx.strokeStyle = "#ef5350";
-  ctx.lineWidth = 3;
+  ctx.fillStyle = "#193b6b";
   ctx.beginPath();
-  ctx.moveTo(0, dropY);
-  ctx.lineTo(width, dropY);
-  ctx.stroke();
+  ctx.moveTo(0, height * 0.64);
+  for (let mx = 0; mx <= worldWidth + 240; mx += 240) {
+    const px = mx - cameraX * 0.45;
+    ctx.lineTo(px + 120, height * 0.32);
+    ctx.lineTo(px + 240, height * 0.60);
+  }
+  ctx.lineTo(viewW, height);
+  ctx.lineTo(0, height);
+  ctx.closePath();
+  ctx.fill();
 
-  // Draw falling items
-  items.forEach(item => {
-    ctx.save();
-    ctx.translate(item.x, item.y);
-    ctx.rotate(Math.sin(item.wobble) * 0.08);
+  ctx.save();
+  ctx.translate(-cameraX, 0);
 
-    // Backing badge circle
+  ctx.fillStyle = "#4fc3f7";
+  ctx.fillRect(0, height - 34, worldWidth, 34);
+  ctx.fillStyle = "rgba(255, 255, 255, 0.35)";
+  ctx.fillRect(0, height - 34, worldWidth, 5);
+
+  ctx.fillStyle = "rgba(255, 255, 255, 0.78)";
+  snowflakes.forEach(f => {
     ctx.beginPath();
-    ctx.arc(0, 0, item.radius, 0, Math.PI * 2);
-    ctx.fillStyle = item.kind === "bomb" ? "#212121" : "rgba(255, 255, 255, 0.94)";
+    ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
     ctx.fill();
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = item.kind === "bomb" ? "#76ff03" : item.color;
+  });
+
+  obstacles.forEach(obs => {
+    const iceGrad = ctx.createLinearGradient(obs.x, obs.y, obs.x + obs.w, obs.y);
+    iceGrad.addColorStop(0, "#81d4fa");
+    iceGrad.addColorStop(0.5, "#e1f5fe");
+    iceGrad.addColorStop(1, "#4fc3f7");
+    ctx.fillStyle = iceGrad;
+    ctx.beginPath();
+    ctx.roundRect(obs.x, obs.y, obs.w, obs.h, 8);
+    ctx.fill();
+    ctx.strokeStyle = "#0288d1";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  });
+
+  bouncePads.forEach(pad => {
+    ctx.fillStyle = "#e53935";
+    ctx.beginPath();
+    ctx.roundRect(pad.x, pad.y, pad.w, pad.h, 9);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    for (let sx = pad.x + 10; sx < pad.x + pad.w - 12; sx += 20) {
+      ctx.fillRect(sx, pad.y + 2, 8, pad.h - 4);
+    }
+    ctx.strokeStyle = "#ffd54f";
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+  });
+
+  powerupOrbs.forEach(orb => {
+    if (orb.collected) return;
+    const glow = orb.type === "explosive"
+      ? "#ff5252"
+      : orb.type === "wind"
+        ? "#4dd0e1"
+        : orb.type === "triple"
+          ? "#ffd54f"
+          : orb.type === "shield"
+            ? "#ab47bc"
+            : "#69f0ae";
+    ctx.save();
+    ctx.translate(orb.x, orb.y);
+
+    ctx.fillStyle = glow;
+    ctx.globalAlpha = 0.26 + Math.sin(orb.phase * 2) * 0.1;
+    ctx.beginPath();
+    ctx.arc(0, 0, orb.r * 1.42, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    ctx.fillStyle = "#0d1b33";
+    ctx.strokeStyle = glow;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, orb.r, 0, Math.PI * 2);
+    ctx.fill();
     ctx.stroke();
 
-    // Emoji sprite
-    ctx.font = `${Math.round(item.radius * 1.15)}px Arial`;
+    ctx.font = "bold 13px 'Segoe UI', Arial, sans-serif";
+    ctx.fillStyle = "#ffffff";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(item.emoji, 0, 2);
+    const label = orb.type === "explosive"
+      ? "💥"
+      : orb.type === "wind"
+        ? "🌪️"
+        : orb.type === "triple"
+          ? "⚡"
+          : orb.type === "shield"
+            ? "🎁+"
+            : "+1❤️";
+    ctx.fillText(label, 0, 1);
+
     ctx.restore();
   });
 
-  // Draw particles
-  particles.forEach(p => {
-    ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
-    ctx.fillStyle = p.color;
+  ctx.fillStyle = "#37474f";
+  ctx.beginPath();
+  ctx.moveTo(0, leftCliff.topY);
+  ctx.lineTo(leftCliff.w, leftCliff.topY);
+  ctx.lineTo(leftCliff.w - 16, height);
+  ctx.lineTo(0, height);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "#e3f2fd";
+  ctx.beginPath();
+  ctx.roundRect(-6, leftCliff.topY - 4, leftCliff.w + 10, 14, 6);
+  ctx.fill();
+
+  ctx.fillStyle = "#37474f";
+  ctx.beginPath();
+  ctx.moveTo(rightCliff.x, rightCliff.topY);
+  ctx.lineTo(worldWidth, rightCliff.topY);
+  ctx.lineTo(worldWidth, height);
+  ctx.lineTo(rightCliff.x + 16, height);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "#e3f2fd";
+  ctx.beginPath();
+  ctx.roundRect(rightCliff.x - 4, rightCliff.topY - 4, rightCliff.w + 10, 14, 6);
+  ctx.fill();
+
+  shields.forEach(s => {
+    ctx.save();
+    ctx.translate(s.x, s.y);
+    ctx.rotate(s.angle);
+    ctx.fillStyle = s.palette.body;
     ctx.beginPath();
-    ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+    ctx.roundRect(-s.w / 2, -s.h / 2, s.w, s.h, 4);
+    ctx.fill();
+
+    ctx.fillStyle = s.palette.ribbon;
+    ctx.fillRect(-3, -s.h / 2, 6, s.h);
+    ctx.fillRect(-s.w / 2, -3, s.w, 6);
+
+    ctx.strokeStyle = "rgba(0,0,0,0.35)";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(-s.w / 2, -s.h / 2, s.w, s.h);
+    ctx.restore();
+  });
+
+  if (lastShotArc.length > 2 && snowballs.length === 0 && gameState === "playing") {
+    ctx.fillStyle = "rgba(255, 255, 255, 0.24)";
+    let peakPt = lastShotArc[0];
+    for (let i = 0; i < lastShotArc.length; i += 3) {
+      const pt = lastShotArc[i];
+      if (pt.y < peakPt.y) peakPt = pt;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (lastShotMeta) {
+      ctx.font = "bold 11px 'Segoe UI', Arial, sans-serif";
+      ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
+      ctx.textAlign = "center";
+      ctx.fillText(`Last: ${lastShotMeta.deg}° • ${lastShotMeta.powerPct}%`, peakPt.x, Math.max(96, peakPt.y - 10));
+    }
+  }
+
+  drawElfCharacter(playerElf, true);
+  drawElfCharacter(enemyElf, false);
+
+  if (enemyElf && !enemyElf.knockedOut) drawWindVortex(enemyWindTrap);
+  if (playerElf && playerElf.hp > 0) drawWindVortex(playerWindTrap);
+
+  const handX = playerElf.x + 12;
+  const handY = playerElf.baseY - 40;
+  if (isAiming && gameState === "playing") {
+    const vec = getThrowVector();
+    if (vec) {
+      ctx.fillStyle = activePowerup === "explosive" ? "rgba(255, 82, 82, 0.92)" : "rgba(255, 213, 79, 0.92)";
+      for (let step = 1; step <= 13; step++) {
+        const t = step * 0.055;
+        const px = handX + vec.vx * t;
+        const py = handY + vec.vy * t + 0.5 * 540 * t * t;
+        if (py > height) break;
+        ctx.beginPath();
+        ctx.arc(px, py, Math.max(2.5, 6 - step * 0.26), 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.fillStyle = "rgba(13, 27, 51, 0.88)";
+      ctx.beginPath();
+      ctx.roundRect(handX - 8, handY - 72, 112, 26, 10);
+      ctx.fill();
+      ctx.font = "bold 12px 'Segoe UI', Arial, sans-serif";
+      ctx.fillStyle = "#ffd54f";
+      ctx.textAlign = "center";
+      ctx.fillText(`${vec.deg}°  •  ${vec.powerPct}%`, handX + 48, handY - 55);
+    }
+  } else if (turn === "player" && snowballs.length === 0 && gameState === "playing" && levelClearTimer === 0) {
+    ctx.fillStyle = activePowerup === "explosive" ? "#ff5252" : "#ffffff";
+    ctx.beginPath();
+    ctx.arc(handX, handY, activePowerup === "explosive" ? 11 : 9, 0, Math.PI * 2);
+    ctx.fill();
+    if (activePowerup === "explosive") {
+      ctx.strokeStyle = "#ffd54f";
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    }
+
+    if (level === 1 && aiShotsFiredThisLevel === 0 && cameraX < 40) {
+      ctx.font = "bold 13px 'Segoe UI', Arial, sans-serif";
+      ctx.fillStyle = "#ffd54f";
+      ctx.textAlign = "left";
+      ctx.fillText("↙ Pull back from your Elf to throw!", handX - 10, handY - 46);
+    }
+  }
+
+  snowballs.forEach(b => {
+    b.trail.slice(-10).forEach((pt, idx) => {
+      ctx.globalAlpha = ((idx + 1) / 11) * 0.45;
+      ctx.fillStyle = b.explosive ? "#ff8a80" : b.owner === "enemy" ? "#f48fb1" : "#ffffff";
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, b.r * 0.72, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+
+    ctx.fillStyle = b.explosive ? "#e53935" : b.owner === "enemy" ? "#f8bbd0" : "#ffffff";
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = b.explosive ? "#ffd54f" : b.owner === "enemy" ? "#ad1457" : "#64b5f6";
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+  });
+
+  blastRings.forEach(br => {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, br.life / br.maxLife) * 0.85;
+    ctx.strokeStyle = "#ffd54f";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(br.x, br.y, br.r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  });
+
+  particles.forEach(pt => {
+    ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+    ctx.fillStyle = pt.color;
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y, pt.radius, 0, Math.PI * 2);
     ctx.fill();
   });
   ctx.globalAlpha = 1;
 
-  // Draw floating score/speed popups
   popups.forEach(pop => {
     ctx.globalAlpha = Math.max(0, pop.life / pop.maxLife);
-    ctx.font = "bold 18px 'Segoe UI', Arial, sans-serif";
+    ctx.font = "bold 16px 'Segoe UI', Arial, sans-serif";
     ctx.textAlign = "center";
     ctx.fillStyle = pop.color;
-    ctx.strokeStyle = "rgba(0, 0, 0, 0.75)";
+    ctx.strokeStyle = "rgba(0, 0, 0, 0.82)";
     ctx.lineWidth = 4;
     ctx.strokeText(pop.text, pop.x, pop.y);
     ctx.fillText(pop.text, pop.x, pop.y);
   });
   ctx.globalAlpha = 1;
+
+  ctx.restore();
+
+  if (gameState === "playing") {
+    const pIcon = playerChar === "girl" ? "🧝‍♀️" : "🧝";
+    const eIcon = enemyElf && enemyElf.gender === "girl" ? "🧝‍♀️" : "😈";
+    ctx.fillStyle = "rgba(13, 27, 51, 0.82)";
+    ctx.beginPath();
+    ctx.roundRect(viewW / 2 - 86, 54, 172, 25, 12);
+    ctx.fill();
+    ctx.font = "bold 12px 'Segoe UI', Arial, sans-serif";
+    ctx.fillStyle = turn === "player" ? "#69f0ae" : "#ffd54f";
+    ctx.textAlign = "center";
+    const turnLabel = turn === "player"
+      ? `${pIcon} YOUR TURN TO THROW!`
+      : turn === "ai_thinking"
+        ? `${eIcon} RIVAL ELF AIMING...`
+        : "❄️ SNOWBALL IN FLIGHT!";
+    ctx.fillText(turnLabel, viewW / 2, 71);
+
+    if (enemyElf && !enemyElf.knockedOut && enemyElf.x > cameraX + viewW - 20) {
+      const distMeters = Math.max(10, Math.round((enemyElf.x - playerElf.x) / 14));
+      ctx.fillStyle = "rgba(173, 20, 87, 0.92)";
+      ctx.beginPath();
+      ctx.roundRect(viewW - 114, 88, 104, 25, 12);
+      ctx.fill();
+      ctx.font = "bold 12px 'Segoe UI', Arial, sans-serif";
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText(`${eIcon} ${distMeters}m ➡`, viewW - 62, 105);
+    }
+  }
 
   ctx.restore();
 }
@@ -770,7 +2217,6 @@ function gameLoop(timestamp) {
   }
 }
 
-// Initial background draw behind start overlay
 draw();
 </script>
 </body>
