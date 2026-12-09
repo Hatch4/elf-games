@@ -9,7 +9,7 @@ const ElfProgress = (() => {
         "toy-factory": "toy",
         "chimney-drop": "chimney",
         "build-snowman": "snowman",
-        "target-toss": "ornament",
+        "target-toss": "target",
         "light-untangle": "bulb",
         "sleigh-delivery": "sleigh",
         "north-pole-challenge": "star",
