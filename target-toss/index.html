@@ -64,7 +64,7 @@
     border-radius: 999px;
     padding: 6px 10px;
     font-weight: bold;
-    font-size: 0.86rem;
+    font-size: 0.85rem;
     display: flex;
     align-items: center;
     gap: 4px;
@@ -128,7 +128,7 @@
   }
 
   .overlay p {
-    font-size: 1rem;
+    font-size: 0.98rem;
     line-height: 1.45;
     color: #dbeafe;
     max-width: 400px;
@@ -143,18 +143,18 @@
     border-radius: 999px;
     font-weight: bold;
     font-size: 1rem;
-    margin-bottom: 16px;
+    margin-bottom: 14px;
   }
 
   .legend {
     display: flex;
-    gap: 10px;
+    gap: 8px;
     justify-content: center;
     flex-wrap: wrap;
     margin-bottom: 18px;
-    font-size: 0.85rem;
+    font-size: 0.83rem;
     background: rgba(255, 255, 255, 0.08);
-    padding: 10px 14px;
+    padding: 10px 12px;
     border-radius: 14px;
   }
 
@@ -253,17 +253,18 @@
   <!-- Start Screen -->
   <div class="overlay" id="startOverlay">
     <h1>🎯 Elf Target Toss</h1>
-    <p>Pull back the snowball slingshot and release to tip over tall present towers! Knock towers into other towers for huge domino chain reactions—clear each stage in as few shots as possible!</p>
+    <p>Pull back the slingshot and launch snowballs straight down the lane! Hit the top of the front present tower to tip it backward into the towers behind it—and shoot floating power-ups for extra shots!</p>
     <div class="best-pill" id="startBestText">🏆 Best Score (EASY): 0</div>
     <div class="legend">
-      <span>🎁 Tipped Block: +5</span>
-      <span>💥 Chain Reaction: +10x</span>
-      <span>⚪ Spare Shot Bonus: +20</span>
+      <span>🎁 Tipped Tower: +10</span>
+      <span>⚪ +1 Shot Orb</span>
+      <span>❄️ Giant Ball</span>
+      <span>⚡ Triple Split</span>
     </div>
     <div class="diff-group">
       <button class="diff-btn active" data-diff="easy">Easy (+1 Shot)</button>
       <button class="diff-btn" data-diff="medium">Medium</button>
-      <button class="diff-btn" data-diff="hard">Hard (Tall + Wind)</button>
+      <button class="diff-btn" data-diff="hard">Hard (Wind + Deep)</button>
     </div>
     <button class="action-btn" id="startBtn">Start Tossing</button>
     <a class="secondary-btn" href="../">⬅ Back to Trophy Hub</a>
@@ -278,7 +279,7 @@
     <div class="diff-group">
       <button class="diff-btn active" data-diff="easy">Easy (+1 Shot)</button>
       <button class="diff-btn" data-diff="medium">Medium</button>
-      <button class="diff-btn" data-diff="hard">Hard (Tall + Wind)</button>
+      <button class="diff-btn" data-diff="hard">Hard (Wind + Deep)</button>
     </div>
     <button class="action-btn" id="restartBtn">Play Again</button>
     <a class="secondary-btn" href="../">⬅ Back to Trophy Hub</a>
@@ -484,13 +485,18 @@ function sfxLaunch() {
   playTone(260, "sine", 0.16, 0.14, 620);
 }
 
-function sfxBlockTip(chainCount) {
-  const base = 360 + Math.min(440, chainCount * 55);
-  playTone(base, "triangle", 0.14, 0.16, base * 1.3);
+function sfxTowerTip(chainCount) {
+  const base = 360 + Math.min(440, chainCount * 60);
+  playTone(base, "triangle", 0.15, 0.16, base * 1.32);
 }
 
-function sfxCollision() {
-  playTone(175, "sine", 0.09, 0.13, 95);
+function sfxThud() {
+  playTone(165, "sine", 0.09, 0.12, 95);
+}
+
+function sfxPowerup() {
+  playTone(587.33, "sine", 0.11, 0.16, 880);
+  setTimeout(() => playTone(880, "triangle", 0.18, 0.16, 1174.66), 75);
 }
 
 function sfxStageClear() {
@@ -500,17 +506,16 @@ function sfxStageClear() {
 }
 
 const DIFFICULTIES = {
-  easy:   { extraShots: 1, spareBonus: 15, massMult: 0.85, windMax: 0 },
-  medium: { extraShots: 0, spareBonus: 20, massMult: 1.0,  windMax: 0 },
-  hard:   { extraShots: 0, spareBonus: 25, massMult: 1.18, windMax: 120 }
+  easy:   { extraShots: 1, spareBonus: 15, stability: 0.85, windMax: 0 },
+  medium: { extraShots: 0, spareBonus: 20, stability: 1.0,  windMax: 0 },
+  hard:   { extraShots: 0, spareBonus: 25, stability: 1.18, windMax: 110 }
 };
 
-const GIFT_PALETTES = [
-  { body: "#e53935", ribbon: "#ffd54f" },
-  { body: "#2e7d32", ribbon: "#ff5252" },
-  { body: "#1e88e5", ribbon: "#ffffff" },
-  { body: "#8e24aa", ribbon: "#ffd54f" },
-  { body: "#fb8c00", ribbon: "#ffffff" }
+const TOWER_PALETTES = [
+  { body: "#e53935", ribbon: "#ffd54f", top: "#2e7d32" },
+  { body: "#1e88e5", ribbon: "#ffffff", top: "#fb8c00" },
+  { body: "#2e7d32", ribbon: "#ff5252", top: "#8e24aa" },
+  { body: "#8e24aa", ribbon: "#ffd54f", top: "#e53935" }
 ];
 
 let currentDiff = "easy";
@@ -519,20 +524,21 @@ let score = 0;
 let stage = 1;
 let shotsLeft = 3;
 let chainCounter = 0;
+let activePowerup = null; // null | "giant" | "triple"
 let lastTime = 0;
 let shakeTimer = 0;
 let stageClearTimer = 0;
 let settleCheckTimer = 0;
 let windAccel = 0;
 
-let platforms = [];
-let blocks = [];
+let towers = [];
+let powerups = [];
 let snowballs = [];
 let particles = [];
 let popups = [];
 let snowflakes = [];
 
-// Slingshot state
+// Slingshot state (centered foreground aiming into the screen!)
 let isDragging = false;
 let dragPoint = { x: 0, y: 0 };
 
@@ -603,29 +609,53 @@ refreshBestLabels();
 function getSlingOrigin() {
   const width = wrapper.clientWidth || 400;
   const height = wrapper.clientHeight || 720;
-  return { x: Math.max(78, width * 0.18), y: height - 155 };
+  return { x: width * 0.5, y: height - 115 };
+}
+
+// 3D-perspective projection down the snowy lane into the screen!
+// x: horizontal offset from center (-160 to +160 world units)
+// y: height above lane floor (0 = floor, 120 = top of tall tower)
+// z: depth into the screen (0 = slingshot foreground, 1 = far end of lane)
+function project3D(wx, wy, wz) {
+  const width = wrapper.clientWidth || 400;
+  const height = wrapper.clientHeight || 720;
+
+  const horizonY = height * 0.27;
+  const nearFloorY = height - 88;
+
+  // Perspective scale shrinks smoothly with depth z
+  const persp = 1 / (1 + wz * 1.85);
+  const floorScreenY = horizonY + (nearFloorY - horizonY) * persp;
+
+  const sx = width * 0.5 + wx * persp * 1.25;
+  const sy = floorScreenY - wy * persp * 1.35;
+
+  return { sx, sy, scale: persp, floorY: floorScreenY };
 }
 
 function updateHud() {
   scoreEl.textContent = score;
   stageEl.textContent = stage;
-  shotsEl.textContent = shotsLeft > 0 ? "⚪".repeat(shotsLeft) : "0";
+  let shotIcons = shotsLeft > 0 ? "⚪".repeat(shotsLeft) : "0";
+  if (activePowerup === "giant") shotIcons += " ❄️";
+  if (activePowerup === "triple") shotIcons += " ⚡";
+  shotsEl.textContent = shotIcons;
 }
 
-function addPopup(x, y, text, color) {
-  popups.push({ x, y, text, color, life: 1.0, maxLife: 1.0 });
+function addPopup(sx, sy, text, color) {
+  popups.push({ x: sx, y: sy, text, color, life: 1.05, maxLife: 1.05 });
 }
 
-function burstParticles(x, y, color, count = 14) {
+function burstParticles(sx, sy, color, count = 14) {
   for (let i = 0; i < count; i++) {
     const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
-    const speed = 70 + Math.random() * 185;
+    const speed = 65 + Math.random() * 175;
     particles.push({
-      x,
-      y,
+      x: sx,
+      y: sy,
       vx: Math.cos(angle) * speed,
-      vy: Math.sin(angle) * speed - 45,
-      radius: 3.5 + Math.random() * 4,
+      vy: Math.sin(angle) * speed - 40,
+      radius: 3 + Math.random() * 3.8,
       color,
       life: 0.45 + Math.random() * 0.25,
       maxLife: 0.7
@@ -633,118 +663,94 @@ function burstParticles(x, y, color, count = 14) {
   }
 }
 
-// Create a tall gift block that physically tips and topples into neighbors!
-function createTowerBlock(x, bottomY, w, h, kind = "gift", paletteIdx = 0) {
-  const pal = GIFT_PALETTES[paletteIdx % GIFT_PALETTES.length];
+function createPresentTower(wx, wz, heightUnits = 115, paletteIdx = 0, hasStar = false) {
   return {
-    x,
-    y: bottomY - h / 2,
-    w,
-    h,
-    vx: 0,
-    vy: 0,
-    angle: 0,
-    angVel: 0,
-    kind, // "gift" | "pillar" | "star"
-    palette: pal,
+    wx,          // lateral position across lane
+    wz,          // depth position down the lane (0.28 .. 0.88)
+    w: 44,
+    h: heightUnits,
+    tiltZ: 0,    // angle tipping backward into the screen (0 = upright, PI/2 = flat on floor)
+    tiltVelZ: 0,
+    tiltX: 0,    // slight sideways lean if hit off-center
+    tiltVelX: 0,
     tipped: false,
-    settled: false,
-    scoreAwarded: false
+    dominoTriggered: false,
+    palette: TOWER_PALETTES[paletteIdx % TOWER_PALETTES.length],
+    hasStar
+  };
+}
+
+function createPowerupOrb(wx, wy, wz, type) {
+  return {
+    wx,
+    baseWy: wy,
+    wy,
+    wz,
+    r: 22,
+    type, // "shot" | "giant" | "triple"
+    phase: Math.random() * Math.PI * 2,
+    collected: false
   };
 }
 
 function buildStage(stageNum) {
-  const width = wrapper.clientWidth || 400;
-  const height = wrapper.clientHeight || 720;
   const cfg = DIFFICULTIES[currentDiff];
 
-  platforms = [];
-  blocks = [];
+  towers = [];
+  powerups = [];
   snowballs = [];
   chainCounter = 0;
+  activePowerup = null;
   stageClearTimer = 0;
   settleCheckTimer = 0;
   isDragging = false;
 
   windAccel = cfg.windMax > 0
-    ? (Math.random() < 0.5 ? -1 : 1) * (45 + Math.random() * (cfg.windMax - 45))
+    ? (Math.random() < 0.5 ? -1 : 1) * (40 + Math.random() * (cfg.windMax - 40))
     : 0;
 
-  const groundY = height - 68;
-  platforms.push({ x: 0, y: groundY, w: width, h: 68, isGround: true });
-
   const pattern = (stageNum - 1) % 4;
-  const startX = Math.max(165, width * 0.42);
-  const availW = width - startX - 24;
 
   if (pattern === 0) {
-    // Pattern 0: Classic 3-Tower Domino Line! Knocking the front tall tower tips it into the middle, which tips into the back!
+    // Pattern 0: Straight-In Domino Line! 3 tall present towers lined up straight into the screen!
     shotsLeft = 2 + cfg.extraShots;
-    const cols = 3;
-    const spacing = Math.min(72, availW / cols);
-    for (let c = 0; c < cols; c++) {
-      const tx = startX + c * spacing + 22;
-      // Tall slender bottom pillar + stacked gift boxes + golden star on last tower
-      blocks.push(createTowerBlock(tx, groundY, 24, 78, "pillar", c));
-      blocks.push(createTowerBlock(tx, groundY - 78, 34, 34, "gift", c + 1));
-      blocks.push(createTowerBlock(tx, groundY - 112, 28, 28, "gift", c + 2));
-      if (c === cols - 1) {
-        blocks.push(createTowerBlock(tx, groundY - 140, 26, 26, "star", 0));
-      }
-    }
+    towers.push(createPresentTower(0, 0.32, 118, 0, false));
+    towers.push(createPresentTower(0, 0.54, 122, 1, false));
+    towers.push(createPresentTower(0, 0.76, 126, 2, true));
+
+    // Floating +1 Extra Shot orb off to the right
+    powerups.push(createPowerupOrb(82, 72, 0.46, "shot"));
   } else if (pattern === 1) {
-    // Pattern 1: Split-Level Workshop Shelf + Ground Domino Pair
+    // Pattern 1: Twin Domino Columns (Left & Right Lanes) + Giant Snowball Power-up
     shotsLeft = 3 + cfg.extraShots;
-    const shelfY = groundY - 155;
-    const shelfW = Math.min(185, availW * 0.85);
-    const shelfX = width - shelfW - 22;
-    platforms.push({ x: shelfX, y: shelfY, w: shelfW, h: 14, isGround: false });
+    towers.push(createPresentTower(-54, 0.34, 115, 0, false));
+    towers.push(createPresentTower(-54, 0.58, 120, 2, true));
 
-    // Top shelf domino pair
-    blocks.push(createTowerBlock(shelfX + 36, shelfY, 22, 72, "pillar", 0));
-    blocks.push(createTowerBlock(shelfX + 36, shelfY - 72, 30, 30, "gift", 2));
-    blocks.push(createTowerBlock(shelfX + shelfW - 42, shelfY, 24, 76, "pillar", 1));
-    blocks.push(createTowerBlock(shelfX + shelfW - 42, shelfY - 76, 26, 26, "star", 0));
+    towers.push(createPresentTower(54, 0.34, 115, 1, false));
+    towers.push(createPresentTower(54, 0.58, 120, 3, true));
 
-    // Ground domino pair below
-    blocks.push(createTowerBlock(startX + 24, groundY, 24, 76, "pillar", 3));
-    blocks.push(createTowerBlock(startX + 24, groundY - 76, 32, 32, "gift", 4));
-    blocks.push(createTowerBlock(startX + 92, groundY, 24, 82, "pillar", 1));
-    blocks.push(createTowerBlock(startX + 92, groundY - 82, 32, 32, "gift", 0));
+    powerups.push(createPowerupOrb(0, 88, 0.44, "giant"));
+    powerups.push(createPowerupOrb(92, 65, 0.66, "shot"));
   } else if (pattern === 2) {
-    // Pattern 2: 4-Tower Tight Domino Cascade! One well-aimed shot can topple all 4!
+    // Pattern 2: Y-Fork Domino Chain (Front tower splits into two back towers!) + Triple Split Power-up
     shotsLeft = 2 + cfg.extraShots;
-    const cols = 4;
-    const spacing = Math.min(58, availW / cols);
-    for (let c = 0; c < cols; c++) {
-      const tx = startX + c * spacing + 16;
-      const h = 74 + c * 8;
-      blocks.push(createTowerBlock(tx, groundY, 20, h, "pillar", c));
-      blocks.push(createTowerBlock(tx, groundY - h, 30, 30, "gift", c + 2));
-      if (c === 1 || c === 3) {
-        blocks.push(createTowerBlock(tx, groundY - h - 30, 24, 24, "star", 0));
-      }
-    }
+    towers.push(createPresentTower(0, 0.30, 122, 3, false));
+    towers.push(createPresentTower(-36, 0.52, 120, 0, false));
+    towers.push(createPresentTower(36, 0.52, 120, 1, false));
+    towers.push(createPresentTower(0, 0.75, 128, 2, true));
+
+    powerups.push(createPowerupOrb(-88, 78, 0.42, "triple"));
+    powerups.push(createPowerupOrb(88, 78, 0.62, "shot"));
   } else {
-    // Pattern 3: Twin Bunk Towers (Upper & Lower Shelves)
+    // Pattern 3: 4-Tower Deep Runway + Diagonal Side Chain
     shotsLeft = 3 + cfg.extraShots;
-    const midY = groundY - 135;
-    const shelfW = Math.min(195, availW * 0.9);
-    const shelfX = width - shelfW - 20;
-    platforms.push({ x: shelfX, y: midY, w: shelfW, h: 14, isGround: false });
+    towers.push(createPresentTower(-22, 0.28, 114, 0, false));
+    towers.push(createPresentTower(-12, 0.48, 118, 1, false));
+    towers.push(createPresentTower(6,   0.68, 122, 2, false));
+    towers.push(createPresentTower(18,  0.86, 126, 3, true));
 
-    // Lower 2 towers
-    blocks.push(createTowerBlock(shelfX + 35, groundY, 22, 68, "pillar", 2));
-    blocks.push(createTowerBlock(shelfX + 35, groundY - 68, 30, 28, "gift", 0));
-    blocks.push(createTowerBlock(shelfX + 105, groundY, 22, 72, "pillar", 4));
-    blocks.push(createTowerBlock(shelfX + 105, groundY - 72, 26, 26, "star", 0));
-
-    // Upper 3-domino chain
-    for (let i = 0; i < 3; i++) {
-      const ux = shelfX + 28 + i * 54;
-      blocks.push(createTowerBlock(ux, midY, 20, 68, "pillar", i + 1));
-      blocks.push(createTowerBlock(ux, midY - 68, 28, 28, "gift", i));
-    }
+    powerups.push(createPowerupOrb(86, 82, 0.40, "shot"));
+    powerups.push(createPowerupOrb(-86, 74, 0.58, "giant"));
   }
 
   updateHud();
@@ -775,8 +781,8 @@ function endGame() {
   refreshBestLabels();
 
   const starsEarned = typeof ElfProgress !== "undefined"
-    ? ElfProgress.awardStars(GAME_ID, score, [60, 140, 240])
-    : (score >= 240 ? 3 : score >= 140 ? 2 : 1);
+    ? ElfProgress.awardStars(GAME_ID, score, [70, 160, 280])
+    : (score >= 280 ? 3 : score >= 160 ? 2 : 1);
 
   endTitle.textContent = "Out of Snowballs!";
   newBestBadge.classList.toggle("hidden", !isNew || score === 0);
@@ -785,17 +791,21 @@ function endGame() {
   endOverlay.classList.remove("hidden");
 }
 
-function getLaunchVelocity(origin, pullPos) {
-  const dx = origin.x - pullPos.x;
-  const dy = origin.y - pullPos.y;
-  const maxPull = 125;
-  const dist = Math.min(maxPull, Math.hypot(dx, dy));
-  const angle = Math.atan2(dy, dx);
-  const speed = (dist / maxPull) * 960;
+// Compute 3D launch velocity from slingshot pullback
+// Pulling DOWN launches deeper (vz) and higher (vy); pulling LEFT/RIGHT steers horizontally (vx)
+function get3DLaunchVelocity(origin, pullPos) {
+  const dx = origin.x - pullPos.x; // pull left -> aim right (+vx)
+  const dy = pullPos.y - origin.y; // pull down -> launch forward (+vz) and up (+vy)
+  const maxPull = 135;
+  const clampedDy = Math.max(0, Math.min(maxPull, dy));
+  const clampedDx = Math.max(-maxPull, Math.min(maxPull, dx));
+  const powerRatio = clampedDy / maxPull;
+
   return {
-    vx: Math.cos(angle) * speed,
-    vy: Math.sin(angle) * speed,
-    powerRatio: dist / maxPull
+    vx: (clampedDx / maxPull) * 210,
+    vy: 155 + powerRatio * 290, // upward arc
+    vz: 0.42 + powerRatio * 0.85, // depth speed into screen (z units/sec)
+    powerRatio
   };
 }
 
@@ -813,8 +823,7 @@ canvas.addEventListener("pointerdown", (e) => {
   initAudio();
   const pos = getCanvasCoords(e);
   const origin = getSlingOrigin();
-  // Allow grabbing anywhere near the slingshot or dragging directly
-  if (Math.hypot(pos.x - origin.x, pos.y - origin.y) <= 130) {
+  if (Math.hypot(pos.x - origin.x, pos.y - origin.y) <= 150) {
     isDragging = true;
     dragPoint = pos;
   }
@@ -829,23 +838,46 @@ canvas.addEventListener("pointerup", () => {
   if (!isDragging || gameState !== "playing") return;
   isDragging = false;
   const origin = getSlingOrigin();
-  const { vx, vy, powerRatio } = getLaunchVelocity(origin, dragPoint);
+  const { vx, vy, vz, powerRatio } = get3DLaunchVelocity(origin, dragPoint);
 
   if (powerRatio >= 0.14 && shotsLeft > 0) {
     shotsLeft--;
     chainCounter = 0;
-    settleCheckTimer = 1.6;
+    settleCheckTimer = 1.8;
+
+    const pwr = activePowerup;
+    activePowerup = null;
     updateHud();
 
-    snowballs.push({
-      x: origin.x,
-      y: origin.y,
-      vx,
-      vy,
-      r: 14,
-      trail: [],
-      life: 4.5
-    });
+    if (pwr === "triple") {
+      [-42, 0, 42].forEach(spreadVx => {
+        snowballs.push({
+          wx: 0,
+          wy: 28,
+          wz: 0.02,
+          vx: vx + spreadVx,
+          vy,
+          vz,
+          r: 15,
+          heavy: 1.0,
+          trail: [],
+          life: 3.2
+        });
+      });
+    } else {
+      snowballs.push({
+        wx: 0,
+        wy: 28,
+        wz: 0.02,
+        vx,
+        vy,
+        vz,
+        r: pwr === "giant" ? 24 : 15,
+        heavy: pwr === "giant" ? 1.85 : 1.0,
+        trail: [],
+        life: 3.2
+      });
+    }
     sfxLaunch();
   }
 });
@@ -857,51 +889,34 @@ canvas.addEventListener("pointercancel", () => {
 document.getElementById("startBtn").addEventListener("click", startGame);
 document.getElementById("restartBtn").addEventListener("click", startGame);
 
-function awardBlockTipped(b) {
-  if (b.scoreAwarded) return;
-  b.scoreAwarded = true;
-  b.tipped = true;
+function awardTowerTipped(t) {
+  if (t.tipped) return;
+  t.tipped = true;
   chainCounter++;
 
-  const isStar = b.kind === "star";
-  const basePts = isStar ? 10 : 5;
-  const chainBonus = chainCounter > 1 ? Math.min(25, (chainCounter - 1) * 3) : 0;
+  const basePts = t.hasStar ? 20 : 10;
+  const chainBonus = chainCounter > 1 ? Math.min(30, (chainCounter - 1) * 5) : 0;
   const totalPts = basePts + chainBonus;
   score += totalPts;
   updateHud();
 
-  sfxBlockTip(chainCounter);
-  burstParticles(b.x, b.y, isStar ? "#ffd54f" : b.palette.body, isStar ? 20 : 12);
+  sfxTowerTip(chainCounter);
+  const proj = project3D(t.wx, t.h * 0.4, t.wz);
+  burstParticles(proj.sx, proj.sy, t.hasStar ? "#ffd54f" : t.palette.body, t.hasStar ? 20 : 14);
 
-  const label = isStar
-    ? `⭐ STAR! +${totalPts}`
+  const label = t.hasStar
+    ? `⭐ STAR TOWER! +${totalPts}`
     : chainCounter > 1
-      ? `💥 CHAIN x${chainCounter}! +${totalPts}`
-      : `+${totalPts}`;
-  addPopup(b.x, b.y - 14, label, isStar ? "#ffd54f" : "#69f0ae");
-}
-
-function getBlockAABB(b) {
-  // Effective bounding box accounting for rotation so tipped blocks push neighbors sideways!
-  const cos = Math.abs(Math.cos(b.angle));
-  const sin = Math.abs(Math.sin(b.angle));
-  const effW = b.w * cos + b.h * sin;
-  const effH = b.w * sin + b.h * cos;
-  return {
-    left: b.x - effW / 2,
-    right: b.x + effW / 2,
-    top: b.y - effH / 2,
-    bottom: b.y + effH / 2,
-    effW,
-    effH
-  };
+      ? `💥 DOMINO CHAIN x${chainCounter}! +${totalPts}`
+      : `🎁 TOWER TIPPED! +${totalPts}`;
+  addPopup(proj.sx, proj.sy - 18, label, t.hasStar ? "#ffd54f" : "#69f0ae");
 }
 
 function update(dt) {
   const width = wrapper.clientWidth;
   const height = wrapper.clientHeight;
   const cfg = DIFFICULTIES[currentDiff];
-  const gravity = 820;
+  const gravity = 520;
 
   if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - dt);
 
@@ -917,177 +932,169 @@ function update(dt) {
     if (f.x > width) f.x -= width;
   });
 
-  // 1. Update flying snowballs
+  // Float powerup orbs gently
+  powerups.forEach(p => {
+    if (!p.collected) {
+      p.phase += dt * 3.2;
+      p.wy = p.baseWy + Math.sin(p.phase) * 7;
+    }
+  });
+
+  // 1. Update 3D snowballs flying down the lane
   for (let i = snowballs.length - 1; i >= 0; i--) {
     const s = snowballs[i];
-    s.trail.push({ x: s.x, y: s.y });
-    if (s.trail.length > 12) s.trail.shift();
+    s.trail.push({ wx: s.wx, wy: s.wy, wz: s.wz });
+    if (s.trail.length > 10) s.trail.shift();
 
-    s.vy += gravity * dt;
+    s.vy -= gravity * dt;
     s.vx += windAccel * dt;
-    s.x += s.vx * dt;
-    s.y += s.vy * dt;
+    s.wx += s.vx * dt;
+    s.wy += s.vy * dt;
+    s.wz += s.vz * dt;
     s.life -= dt;
 
-    // Bounce off platforms/ground
-    for (const p of platforms) {
-      if (s.x + s.r > p.x && s.x - s.r < p.x + p.w) {
-        if (s.y + s.r >= p.y && s.y - s.r < p.y + p.h && s.vy > 0) {
-          s.y = p.y - s.r;
-          s.vy = -s.vy * 0.45;
-          s.vx *= 0.78;
-          burstParticles(s.x, p.y, "#ffffff", 6);
+    // Gentle bounce off snowy lane floor
+    if (s.wy < 10 && s.vy < 0) {
+      s.wy = 10;
+      s.vy = -s.vy * 0.42;
+      s.vz *= 0.72;
+      s.vx *= 0.75;
+      const p = project3D(s.wx, 0, s.wz);
+      burstParticles(p.sx, p.sy, "#ffffff", 6);
+    }
+
+    // Check collision against floating Power-Up Orbs
+    for (const p of powerups) {
+      if (p.collected) continue;
+      const dz = Math.abs(s.wz - p.wz);
+      const dx = Math.abs(s.wx - p.wx);
+      const dy = Math.abs(s.wy - p.wy);
+      if (dz < 0.065 && Math.hypot(dx, dy) < p.r + s.r) {
+        p.collected = true;
+        sfxPowerup();
+        const proj = project3D(p.wx, p.wy, p.wz);
+        burstParticles(proj.sx, proj.sy, "#ffd54f", 18);
+
+        if (p.type === "shot") {
+          shotsLeft++;
+          score += 5;
+          addPopup(proj.sx, proj.sy - 14, "⚪ +1 EXTRA SHOT! (+5)", "#69f0ae");
+        } else if (p.type === "giant") {
+          activePowerup = "giant";
+          score += 10;
+          addPopup(proj.sx, proj.sy - 14, "❄️ GIANT SNOWBALL READY!", "#40c4ff");
+        } else if (p.type === "triple") {
+          activePowerup = "triple";
+          score += 10;
+          addPopup(proj.sx, proj.sy - 14, "⚡ TRIPLE SPLIT READY!", "#ffd54f");
         }
+        updateHud();
       }
     }
 
-    // Collide snowball with tower blocks
-    for (const b of blocks) {
-      const box = getBlockAABB(b);
-      const closestX = Math.max(box.left, Math.min(s.x, box.right));
-      const closestY = Math.max(box.top, Math.min(s.y, box.bottom));
-      const dx = s.x - closestX;
-      const dy = s.y - closestY;
-      const dist = Math.hypot(dx, dy);
+    // Check collision against Present Towers in depth (wz)
+    for (const t of towers) {
+      if (t.tipped) continue;
+      const dz = Math.abs(s.wz - t.wz);
+      const dx = Math.abs(s.wx - t.wx);
+      const effectiveHeight = t.h * Math.cos(t.tiltZ);
 
-      if (dist < s.r) {
-        const impactSpeed = Math.hypot(s.vx, s.vy);
-        if (impactSpeed > 65) {
-          const hitHeightRatio = (b.y - s.y) / (box.effH * 0.5 + 1); // higher hit = stronger tipping torque!
-          const torqueSign = s.vx >= 0 ? 1 : -1;
-          b.vx += (s.vx * 0.65) / cfg.massMult;
-          b.vy += (s.vy * 0.28 - 65) / cfg.massMult;
-          b.angVel += torqueSign * (3.6 + Math.max(0, hitHeightRatio) * 4.5) / cfg.massMult;
+      if (dz < 0.055 && dx < (t.w * 0.55 + s.r * 0.65) && s.wy >= 0 && s.wy <= effectiveHeight + 12) {
+        // Height factor: hitting near the top (0.6..1.0) tips the tower smoothly; hitting the base barely nudges it!
+        const heightRatio = Math.max(0.15, Math.min(1.15, s.wy / t.h));
+        const tipImpulse = (1.15 + heightRatio * 2.15) * s.heavy / cfg.stability;
 
-          // Deflect snowball slightly so it can smash through top blocks
-          s.vx *= 0.62;
-          s.vy *= 0.65;
-          shakeTimer = 0.16;
-          settleCheckTimer = Math.max(settleCheckTimer, 1.4);
-          sfxCollision();
-          burstParticles(closestX, closestY, "#ffffff", 10);
-        }
+        t.tiltVelZ += tipImpulse;
+        t.tiltVelX += ((t.wx - s.wx) * 0.03) / cfg.stability;
+
+        // Snowball deflects back/sideways naturally instead of blasting through everything!
+        s.vz = -Math.abs(s.vz) * 0.35;
+        s.vy = Math.max(70, Math.abs(s.vy) * 0.45);
+        s.vx += (s.wx >= t.wx ? 1 : -1) * (65 + Math.random() * 40);
+
+        shakeTimer = 0.14;
+        settleCheckTimer = Math.max(settleCheckTimer, 1.8);
+        sfxThud();
+        const hitProj = project3D(s.wx, s.wy, t.wz);
+        burstParticles(hitProj.sx, hitProj.sy, "#ffffff", 10);
+        break;
       }
     }
 
-    if (s.life <= 0 || s.x < -60 || s.x > width + 60 || s.y > height + 40) {
+    if (s.life <= 0 || s.wz > 1.08 || s.wz < -0.1 || Math.abs(s.wx) > 260) {
       snowballs.splice(i, 1);
     }
   }
 
-  // 2. Update tower blocks & tipping physics
-  for (let i = 0; i < blocks.length; i++) {
-    const b = blocks[i];
-    b.vy += gravity * dt;
-    b.x += b.vx * dt;
-    b.y += b.vy * dt;
-    b.angle += b.angVel * dt;
+  // 2. Update Tower Tipping Physics & Domino Chain Collisions!
+  const sortedTowers = towers.slice().sort((a, b) => a.wz - b.wz);
+  for (let i = 0; i < sortedTowers.length; i++) {
+    const t = sortedTowers[i];
 
-    // Gravity tipping torque once a block leans past 11 degrees (0.19 rad)
-    const normAngle = Math.atan2(Math.sin(b.angle), Math.cos(b.angle));
-    if (Math.abs(normAngle) > 0.19 && Math.abs(normAngle) < Math.PI * 0.48) {
-      b.angVel += Math.sign(normAngle) * 7.2 * dt;
-      b.vx += Math.sign(normAngle) * 45 * dt;
+    // Gravity pulls a leaning tower down once tilted past ~14 degrees (0.24 rad)
+    if (t.tiltZ > 0.24 && t.tiltZ < Math.PI * 0.5) {
+      t.tiltVelZ += Math.sin(t.tiltZ) * 4.8 * dt;
+    } else if (t.tiltZ > 0 && t.tiltZ <= 0.24) {
+      // Slight restoring stability if only grazed near the bottom!
+      t.tiltVelZ -= Math.sin(t.tiltZ) * 2.4 * dt;
+      if (t.tiltZ < 0.02 && Math.abs(t.tiltVelZ) < 0.15) {
+        t.tiltZ = 0;
+        t.tiltVelZ = 0;
+      }
     }
 
-    // Platform / Ground support
-    const box = getBlockAABB(b);
-    let onSurface = false;
-    for (const p of platforms) {
-      if (box.right > p.x && box.left < p.x + p.w) {
-        if (box.bottom >= p.y && box.top < p.y + p.h && b.vy >= 0) {
-          const penetration = box.bottom - p.y;
-          if (penetration < 34) {
-            b.y -= penetration;
-            b.vy = 0;
-            b.vx *= Math.pow(0.14, dt);
-            b.angVel *= Math.pow(0.28, dt);
-            onSurface = true;
-          }
+    t.tiltZ = Math.max(0, Math.min(Math.PI * 0.5, t.tiltZ + t.tiltVelZ * dt));
+    t.tiltX += t.tiltVelX * dt;
+    t.tiltVelX *= Math.pow(0.25, dt);
+
+    // Check if this falling tower slams into a tower deeper down the lane!
+    if (t.tiltZ > 0.42 && !t.dominoTriggered) {
+      // Reach in depth z as tower falls forward: zReach = sin(tiltZ) * (height / depthScale)
+      const zReach = Math.sin(t.tiltZ) * (t.h / 460);
+      const tipFrontZ = t.wz + zReach;
+
+      for (let j = i + 1; j < sortedTowers.length; j++) {
+        const nextT = sortedTowers[j];
+        if (nextT.tipped) continue;
+        const depthGap = nextT.wz - t.wz;
+        const lateralGap = Math.abs(nextT.wx - t.wx);
+
+        if (depthGap > 0.04 && tipFrontZ >= nextT.wz - 0.02 && lateralGap < 56) {
+          t.dominoTriggered = true;
+          nextT.tiltVelZ += Math.max(1.85, t.tiltVelZ * 0.88);
+          nextT.tiltVelX += (nextT.wx - t.wx) * 0.015;
+          settleCheckTimer = Math.max(settleCheckTimer, 1.7);
+          sfxThud();
         }
       }
     }
 
-    // Damping in air
-    if (!onSurface) {
-      b.vx *= Math.pow(0.85, dt);
-      b.angVel *= Math.pow(0.88, dt);
-    }
-
-    // Check if block has tipped over (> 48 deg) or fallen off shelf/screen!
-    if (!b.tipped) {
-      if (Math.abs(normAngle) > 0.84 || b.y > height - 55 || b.x < 10 || b.x > width - 10) {
-        awardBlockTipped(b);
-        settleCheckTimer = Math.max(settleCheckTimer, 1.35);
-      }
+    // Award tower tipped once it falls past 58 degrees (~1.02 rad)
+    if (!t.tipped && t.tiltZ >= 1.02) {
+      awardTowerTipped(t);
+      settleCheckTimer = Math.max(settleCheckTimer, 1.4);
     }
   }
 
-  // 3. Block-to-Block Domino Collisions (Tipping towers slam into neighboring towers!)
-  for (let i = 0; i < blocks.length; i++) {
-    for (let j = i + 1; j < blocks.length; j++) {
-      const a = blocks[i];
-      const b = blocks[j];
-      const boxA = getBlockAABB(a);
-      const boxB = getBlockAABB(b);
-
-      const overlapX = Math.min(boxA.right, boxB.right) - Math.max(boxA.left, boxB.left);
-      const overlapY = Math.min(boxA.bottom, boxB.bottom) - Math.max(boxA.top, boxB.top);
-
-      if (overlapX > 0 && overlapY > 0) {
-        if (overlapX < overlapY) {
-          // Horizontal domino push!
-          const dir = a.x < b.x ? -1 : 1;
-          const push = overlapX * 0.5;
-          a.x += dir * push;
-          b.x -= dir * push;
-
-          const relVx = a.vx - b.vx;
-          const tipTransfer = (a.angVel - b.angVel) * 28;
-          const impulse = (relVx + tipTransfer) * 0.52;
-
-          a.vx -= impulse;
-          b.vx += impulse;
-
-          // Transfer tipping rotation to the hit tower!
-          if (Math.abs(impulse) > 18 || Math.abs(a.angVel) > 1.2 || Math.abs(b.angVel) > 1.2) {
-            b.angVel += (-dir) * Math.max(2.4, Math.abs(impulse) * 0.032) / cfg.massMult;
-            a.angVel += (dir) * Math.max(1.5, Math.abs(impulse) * 0.02) / cfg.massMult;
-            settleCheckTimer = Math.max(settleCheckTimer, 1.2);
-          }
-        } else {
-          // Vertical stack support
-          const upper = a.y < b.y ? a : b;
-          const lower = a.y < b.y ? b : a;
-          upper.y -= overlapY;
-          if (upper.vy > 0) upper.vy = 0;
-          upper.vx = upper.vx * 0.7 + lower.vx * 0.3;
-          // If the bottom pillar tips, top gifts inherit its tilt and tumble off!
-          upper.angVel += lower.angVel * 0.65 * dt * 18;
-        }
-      }
-    }
-  }
-
-  // Update particles & score popups
+  // Update 2D screen particles & score popups
   for (let i = particles.length - 1; i >= 0; i--) {
     const pt = particles[i];
     pt.x += pt.vx * dt;
     pt.y += pt.vy * dt;
-    pt.vy += 320 * dt;
+    pt.vy += 300 * dt;
     pt.life -= dt;
     if (pt.life <= 0) particles.splice(i, 1);
   }
 
   for (let i = popups.length - 1; i >= 0; i--) {
     const pop = popups[i];
-    pop.y -= 50 * dt;
+    pop.y -= 48 * dt;
     pop.life -= dt;
     if (pop.life <= 0) popups.splice(i, 1);
   }
 
-  // 4. Check Stage Clear or Out of Shots
-  const allTipped = blocks.length > 0 && blocks.every(b => b.tipped);
+  // 3. Check Stage Clear or Out of Shots
+  const allTipped = towers.length > 0 && towers.every(t => t.tipped);
   if (allTipped && stageClearTimer === 0) {
     stageClearTimer = 1.45;
     sfxStageClear();
@@ -1112,27 +1119,75 @@ function update(dt) {
 
   if (shotsLeft === 0 && snowballs.length === 0) {
     settleCheckTimer -= dt;
-    const anyMoving = blocks.some(b => !b.tipped && (Math.abs(b.vx) > 18 || Math.abs(b.angVel) > 0.6));
-    if (!anyMoving && settleCheckTimer <= 0) {
+    const anyTipping = towers.some(t => !t.tipped && (t.tiltZ > 0.15 || Math.abs(t.tiltVelZ) > 0.25));
+    if (!anyTipping && settleCheckTimer <= 0) {
       endGame();
     }
   }
 }
 
-function drawBlock(b) {
-  ctx.save();
-  ctx.translate(b.x, b.y);
-  ctx.rotate(b.angle);
+function drawTower3D(t) {
+  const base = project3D(t.wx, 0, t.wz);
+  const foreshortenY = Math.cos(t.tiltZ);
+  const apparentH = Math.max(14, t.h * base.scale * 1.35 * foreshortenY);
+  const apparentW = t.w * base.scale * 1.25;
 
-  if (b.kind === "star") {
-    ctx.fillStyle = b.tipped ? "#ffe082" : "#ffd54f";
-    ctx.strokeStyle = "#ff6f00";
-    ctx.lineWidth = 2.5;
+  ctx.save();
+  ctx.translate(base.sx, base.floorY);
+  ctx.rotate(t.tiltX * 0.35);
+
+  // Drop shadow extending backward on snow as tower tips
+  const shadowLen = apparentW * 0.6 + Math.sin(t.tiltZ) * t.h * base.scale * 0.95;
+  ctx.fillStyle = "rgba(13, 27, 51, 0.28)";
+  ctx.beginPath();
+  ctx.ellipse(0, -shadowLen * 0.35, apparentW * 0.65, Math.max(6, shadowLen * 0.45), 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Draw 3 stacked gift tiers that compress with perspective foreshortening as they fall away from the camera
+  const tiers = [
+    { ratio: 0.44, body: t.palette.body, ribbon: t.palette.ribbon, wScale: 1.0 },
+    { ratio: 0.33, body: t.palette.top,  ribbon: "#ffffff",        wScale: 0.86 },
+    { ratio: 0.23, body: t.palette.body, ribbon: t.palette.ribbon, wScale: 0.72 }
+  ];
+
+  let curY = 0;
+  tiers.forEach(tier => {
+    const th = apparentH * tier.ratio;
+    const tw = apparentW * tier.wScale;
+
+    ctx.fillStyle = tier.body;
     ctx.beginPath();
-    const outerR = b.w * 0.62;
-    const innerR = b.w * 0.28;
+    ctx.roundRect(-tw / 2, curY - th, tw, th, 4 * base.scale);
+    ctx.fill();
+
+    // Vertical & horizontal gift ribbon
+    ctx.fillStyle = tier.ribbon;
+    ctx.fillRect(-3 * base.scale, curY - th, 6 * base.scale, th);
+    ctx.fillRect(-tw / 2, curY - th * 0.55, tw, 4 * base.scale);
+
+    // Top lid foreshortened face (becomes more visible as the tower tips backward!)
+    const lidDepth = Math.max(3 * base.scale, Math.sin(t.tiltZ) * tw * 0.55);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.24)";
+    ctx.fillRect(-tw / 2, curY - th - lidDepth * 0.5, tw, lidDepth);
+
+    ctx.strokeStyle = t.tipped ? "rgba(255,255,255,0.6)" : "rgba(0,0,0,0.35)";
+    ctx.lineWidth = Math.max(1.2, 2 * base.scale);
+    ctx.strokeRect(-tw / 2, curY - th, tw, th);
+
+    curY -= th;
+  });
+
+  // Golden star topper if present
+  if (t.hasStar) {
+    const starR = 14 * base.scale;
+    ctx.save();
+    ctx.translate(0, curY - starR * 0.85);
+    ctx.fillStyle = "#ffd54f";
+    ctx.strokeStyle = "#ff6f00";
+    ctx.lineWidth = 2 * base.scale;
+    ctx.beginPath();
     for (let i = 0; i < 10; i++) {
-      const r = i % 2 === 0 ? outerR : innerR;
+      const r = i % 2 === 0 ? starR : starR * 0.45;
       const a = (Math.PI / 5) * i - Math.PI / 2;
       if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
       else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
@@ -1140,24 +1195,43 @@ function drawBlock(b) {
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-  } else {
-    // Wrapped gift box or candy-striped pillar
-    ctx.fillStyle = b.palette.body;
-    ctx.beginPath();
-    ctx.roundRect(-b.w / 2, -b.h / 2, b.w, b.h, 4);
-    ctx.fill();
-
-    // Ribbon stripes
-    ctx.fillStyle = b.palette.ribbon;
-    ctx.fillRect(-3, -b.h / 2, 6, b.h);
-    if (b.kind === "gift") {
-      ctx.fillRect(-b.w / 2, -3, b.w, 6);
-    }
-
-    ctx.strokeStyle = b.tipped ? "rgba(255,255,255,0.65)" : "rgba(0,0,0,0.35)";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(-b.w / 2, -b.h / 2, b.w, b.h);
+    ctx.restore();
   }
+
+  ctx.restore();
+}
+
+function drawPowerupOrb3D(p) {
+  if (p.collected) return;
+  const proj = project3D(p.wx, p.wy, p.wz);
+  const r = p.r * proj.scale * 1.25;
+
+  ctx.save();
+  ctx.translate(proj.sx, proj.sy);
+
+  // Glowing halo ring
+  const color = p.type === "shot" ? "#69f0ae" : p.type === "giant" ? "#40c4ff" : "#ffd54f";
+  ctx.fillStyle = color;
+  ctx.globalAlpha = 0.28 + Math.sin(p.phase * 2) * 0.12;
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 1.38, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+
+  ctx.fillStyle = "#0d1b33";
+  ctx.strokeStyle = color;
+  ctx.lineWidth = Math.max(2, 3 * proj.scale);
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.font = `bold ${Math.max(11, Math.round(15 * proj.scale))}px 'Segoe UI', Arial, sans-serif`;
+  ctx.fillStyle = "#ffffff";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const icon = p.type === "shot" ? "+1⚪" : p.type === "giant" ? "❄️" : "⚡";
+  ctx.fillText(icon, 0, 1);
 
   ctx.restore();
 }
@@ -1168,21 +1242,66 @@ function draw() {
 
   ctx.save();
   if (shakeTimer > 0) {
-    const mag = 7 * (shakeTimer / 0.16);
+    const mag = 6 * (shakeTimer / 0.14);
     ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
   }
 
-  // Starry North Pole Workshop Sky
-  const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
-  skyGrad.addColorStop(0, "#09152b");
-  skyGrad.addColorStop(0.55, "#15325b");
-  skyGrad.addColorStop(1, "#224a80");
+  // Starry North Pole Sky
+  const horizonY = height * 0.27;
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
+  skyGrad.addColorStop(0, "#081226");
+  skyGrad.addColorStop(1, "#183663");
   ctx.fillStyle = skyGrad;
-  ctx.fillRect(0, 0, width, height);
+  ctx.fillRect(0, 0, width, horizonY);
+
+  // Distant snowy hills along horizon
+  ctx.fillStyle = "#cfe8fc";
+  ctx.beginPath();
+  ctx.moveTo(0, horizonY);
+  ctx.quadraticCurveTo(width * 0.25, horizonY - 26, width * 0.5, horizonY);
+  ctx.quadraticCurveTo(width * 0.78, horizonY - 22, width, horizonY);
+  ctx.lineTo(width, height);
+  ctx.lineTo(0, height);
+  ctx.closePath();
+  ctx.fill();
+
+  // Perspective Snow Alley Floor going straight into the screen!
+  const floorGrad = ctx.createLinearGradient(0, horizonY, 0, height);
+  floorGrad.addColorStop(0, "#bbdefb");
+  floorGrad.addColorStop(1, "#f0f8ff");
+  ctx.fillStyle = floorGrad;
+  ctx.fillRect(0, horizonY, width, height - horizonY);
+
+  // Candy-cane lane guide rails converging toward center horizon
+  const nearLeft = project3D(-145, 0, 0);
+  const farLeft = project3D(-145, 0, 1.0);
+  const nearRight = project3D(145, 0, 0);
+  const farRight = project3D(145, 0, 1.0);
+
+  ctx.strokeStyle = "rgba(229, 57, 53, 0.35)";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(nearLeft.sx, nearLeft.floorY);
+  ctx.lineTo(farLeft.sx, farLeft.floorY);
+  ctx.moveTo(nearRight.sx, nearRight.floorY);
+  ctx.lineTo(farRight.sx, farRight.floorY);
+  ctx.stroke();
+
+  // Subtle depth grid lines across the lane
+  ctx.strokeStyle = "rgba(144, 202, 249, 0.45)";
+  ctx.lineWidth = 1.5;
+  [0.2, 0.4, 0.6, 0.8].forEach(zLine => {
+    const l = project3D(-145, 0, zLine);
+    const r = project3D(145, 0, zLine);
+    ctx.beginPath();
+    ctx.moveTo(l.sx, l.floorY);
+    ctx.lineTo(r.sx, r.floorY);
+    ctx.stroke();
+  });
 
   // Wind indicator on Hard
   if (windAccel !== 0 && gameState === "playing") {
-    ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
+    ctx.fillStyle = "rgba(13, 27, 51, 0.72)";
     ctx.beginPath();
     ctx.roundRect(width / 2 - 74, 54, 148, 25, 12);
     ctx.fill();
@@ -1193,124 +1312,126 @@ function draw() {
   }
 
   // Falling snow
-  ctx.fillStyle = "rgba(255, 255, 255, 0.78)";
+  ctx.fillStyle = "rgba(255, 255, 255, 0.8)";
   snowflakes.forEach(f => {
     ctx.beginPath();
     ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
     ctx.fill();
   });
 
-  // Platforms & Ground
-  platforms.forEach(p => {
-    if (p.isGround) {
-      ctx.fillStyle = "#e3f2fd";
-      ctx.fillRect(p.x, p.y, p.w, p.h);
-      ctx.fillStyle = "#90caf9";
-      ctx.fillRect(p.x, p.y, p.w, 8);
-    } else {
-      ctx.fillStyle = "#5d4037";
+  // Painter's Algorithm: draw furthest objects first (largest wz -> smallest wz)
+  const renderables = [];
+  towers.forEach(t => renderables.push({ wz: t.wz, kind: "tower", obj: t }));
+  powerups.forEach(p => {
+    if (!p.collected) renderables.push({ wz: p.wz, kind: "powerup", obj: p });
+  });
+  snowballs.forEach(s => renderables.push({ wz: s.wz, kind: "snowball", obj: s }));
+
+  renderables.sort((a, b) => b.wz - a.wz);
+
+  renderables.forEach(item => {
+    if (item.kind === "tower") {
+      drawTower3D(item.obj);
+    } else if (item.kind === "powerup") {
+      drawPowerupOrb3D(item.obj);
+    } else if (item.kind === "snowball") {
+      const s = item.obj;
+      s.trail.forEach((pt, idx) => {
+        const tp = project3D(pt.wx, pt.wy, pt.wz);
+        ctx.globalAlpha = ((idx + 1) / (s.trail.length + 1)) * 0.4;
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(tp.sx, tp.sy, s.r * tp.scale * 0.7, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+
+      const sp = project3D(s.wx, s.wy, s.wz);
+      const sr = Math.max(4, s.r * sp.scale);
+      ctx.fillStyle = s.heavy > 1 ? "#b3e5fc" : "#ffffff";
       ctx.beginPath();
-      ctx.roundRect(p.x, p.y, p.w, p.h, 5);
+      ctx.arc(sp.sx, sp.sy, sr, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(p.x, p.y, p.w, 5);
+      ctx.strokeStyle = s.heavy > 1 ? "#0288d1" : "#64b5f6";
+      ctx.lineWidth = Math.max(1.5, 2.5 * sp.scale);
+      ctx.stroke();
     }
   });
 
-  // Draw tower blocks
-  blocks.forEach(drawBlock);
-
-  // Slingshot Launcher
+  // Foreground Slingshot Launcher (centered at bottom)
   const origin = getSlingOrigin();
-  // Launcher base & Y-fork
-  ctx.fillStyle = "#6d4c41";
-  ctx.fillRect(origin.x - 7, origin.y + 8, 14, height - 68 - (origin.y + 8));
-  ctx.strokeStyle = "#8d6e63";
-  ctx.lineWidth = 8;
+  ctx.fillStyle = "#5d4037";
+  ctx.fillRect(origin.x - 8, origin.y + 12, 16, height - (origin.y + 12));
+
+  // Slingshot Y-arms
+  ctx.strokeStyle = "#795548";
+  ctx.lineWidth = 10;
   ctx.lineCap = "round";
   ctx.beginPath();
-  ctx.moveTo(origin.x - 14, origin.y - 12);
-  ctx.lineTo(origin.x, origin.y + 12);
-  ctx.lineTo(origin.x + 14, origin.y - 12);
+  ctx.moveTo(origin.x - 34, origin.y - 14);
+  ctx.lineTo(origin.x, origin.y + 16);
+  ctx.lineTo(origin.x + 34, origin.y - 14);
   ctx.stroke();
 
   if (isDragging && gameState === "playing") {
-    const { vx, vy, powerRatio } = getLaunchVelocity(origin, dragPoint);
-    const maxPull = 125;
-    const dx = dragPoint.x - origin.x;
-    const dy = dragPoint.y - origin.y;
-    const dist = Math.min(maxPull, Math.hypot(dx, dy));
-    const ang = Math.atan2(dy, dx);
-    const ballX = origin.x + Math.cos(ang) * dist;
-    const ballY = origin.y + Math.sin(ang) * dist;
+    const { vx, vy, vz, powerRatio } = get3DLaunchVelocity(origin, dragPoint);
+    const maxPull = 135;
+    const dx = Math.max(-maxPull, Math.min(maxPull, dragPoint.x - origin.x));
+    const dy = Math.max(0, Math.min(maxPull, dragPoint.y - origin.y));
+    const ballX = origin.x + dx;
+    const ballY = origin.y + dy;
 
-    // Slingshot elastic bands
-    ctx.strokeStyle = "#ff5252";
-    ctx.lineWidth = 4;
+    // Elastic bands
+    ctx.strokeStyle = "#e53935";
+    ctx.lineWidth = 4.5;
     ctx.beginPath();
-    ctx.moveTo(origin.x - 14, origin.y - 12);
+    ctx.moveTo(origin.x - 34, origin.y - 14);
     ctx.lineTo(ballX, ballY);
-    ctx.lineTo(origin.x + 14, origin.y - 12);
+    ctx.lineTo(origin.x + 34, origin.y - 14);
     ctx.stroke();
 
-    // Trajectory arc dots
+    // 3D Trajectory preview dots projected down the lane!
     if (powerRatio >= 0.14) {
-      ctx.fillStyle = "rgba(255, 213, 79, 0.88)";
+      ctx.fillStyle = "rgba(255, 193, 7, 0.92)";
       for (let step = 1; step <= 11; step++) {
-        const t = step * 0.055;
-        const px = origin.x + vx * t + 0.5 * windAccel * t * t;
-        const py = origin.y + vy * t + 0.5 * 820 * t * t;
+        const t = step * 0.065;
+        const px = vx * t + 0.5 * windAccel * t * t;
+        const py = 28 + vy * t - 0.5 * 520 * t * t;
+        const pz = 0.02 + vz * t;
+        if (py < 0 || pz > 1.0) break;
+        const proj = project3D(px, py, pz);
         ctx.beginPath();
-        ctx.arc(px, py, Math.max(2.5, 6 - step * 0.3), 0, Math.PI * 2);
+        ctx.arc(proj.sx, proj.sy, Math.max(2.5, 6.5 * proj.scale), 0, Math.PI * 2);
         ctx.fill();
       }
     }
 
     // Snowball in pouch
-    ctx.fillStyle = "#ffffff";
+    const r = activePowerup === "giant" ? 23 : 16;
+    ctx.fillStyle = activePowerup === "giant" ? "#b3e5fc" : "#ffffff";
     ctx.beginPath();
-    ctx.arc(ballX, ballY, 14, 0, Math.PI * 2);
+    ctx.arc(ballX, ballY, r, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = "#64b5f6";
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#1e88e5";
+    ctx.lineWidth = 2.5;
     ctx.stroke();
   } else if (shotsLeft > 0 && gameState === "playing" && stageClearTimer === 0) {
-    // Ready snowball sitting in launcher
-    ctx.fillStyle = "#ffffff";
+    const r = activePowerup === "giant" ? 23 : 16;
+    ctx.fillStyle = activePowerup === "giant" ? "#b3e5fc" : "#ffffff";
     ctx.beginPath();
-    ctx.arc(origin.x, origin.y, 14, 0, Math.PI * 2);
+    ctx.arc(origin.x, origin.y, r, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = "#64b5f6";
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#1e88e5";
+    ctx.lineWidth = 2.5;
     ctx.stroke();
 
     if (stage === 1 && shotsLeft >= 2 && snowballs.length === 0) {
       ctx.font = "bold 13px 'Segoe UI', Arial, sans-serif";
-      ctx.fillStyle = "#ffd54f";
+      ctx.fillStyle = "#1b263b";
       ctx.textAlign = "center";
-      ctx.fillText("⬅ Pull back & release!", origin.x + 25, origin.y - 32);
+      ctx.fillText("⬇ Pull down & aim at the tower top!", origin.x, origin.y + 42);
     }
   }
-
-  // Active flying snowballs
-  snowballs.forEach(s => {
-    s.trail.forEach((pt, idx) => {
-      ctx.globalAlpha = ((idx + 1) / (s.trail.length + 1)) * 0.45;
-      ctx.fillStyle = "#ffffff";
-      ctx.beginPath();
-      ctx.arc(pt.x, pt.y, s.r * 0.72, 0, Math.PI * 2);
-      ctx.fill();
-    });
-    ctx.globalAlpha = 1;
-
-    ctx.fillStyle = "#ffffff";
-    ctx.beginPath();
-    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = "#64b5f6";
-    ctx.lineWidth = 2;
-    ctx.stroke();
-  });
 
   // Particles
   particles.forEach(pt => {
@@ -1328,7 +1449,7 @@ function draw() {
     ctx.font = "bold 16px 'Segoe UI', Arial, sans-serif";
     ctx.textAlign = "center";
     ctx.fillStyle = pop.color;
-    ctx.strokeStyle = "rgba(0, 0, 0, 0.8)";
+    ctx.strokeStyle = "rgba(0, 0, 0, 0.82)";
     ctx.lineWidth = 4;
     ctx.strokeText(pop.text, pop.x, pop.y);
     ctx.fillText(pop.text, pop.x, pop.y);
