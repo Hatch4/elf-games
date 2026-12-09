@@ -64,7 +64,7 @@
     border-radius: 999px;
     padding: 6px 10px;
     font-weight: bold;
-    font-size: 0.85rem;
+    font-size: 0.84rem;
     display: flex;
     align-items: center;
     gap: 4px;
@@ -83,6 +83,23 @@
     font-weight: bold;
     font-size: 0.84rem;
     box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+  }
+
+  .scout-btn {
+    pointer-events: auto;
+    cursor: pointer;
+    color: #1b263b;
+    background: #ffd54f;
+    border: 2px solid #fff8e1;
+    border-radius: 999px;
+    padding: 5px 10px;
+    font-weight: bold;
+    font-size: 0.82rem;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+  }
+
+  .scout-btn:active {
+    transform: scale(0.94);
   }
 
   .music-btn {
@@ -128,7 +145,7 @@
   }
 
   .overlay p {
-    font-size: 0.98rem;
+    font-size: 0.96rem;
     line-height: 1.45;
     color: #dbeafe;
     max-width: 400px;
@@ -152,7 +169,7 @@
     justify-content: center;
     flex-wrap: wrap;
     margin-bottom: 18px;
-    font-size: 0.83rem;
+    font-size: 0.82rem;
     background: rgba(255, 255, 255, 0.08);
     padding: 10px 12px;
     border-radius: 14px;
@@ -245,6 +262,7 @@
     <div class="hud-pill">⭐ <span id="scoreVal">0</span></div>
     <div class="hud-pill">🏔️ Rd <span id="roundVal">1</span></div>
     <div class="hud-pill" id="shotsVal">⚪⚪⚪</div>
+    <button class="scout-btn" id="scoutBtn" title="Pan to Target">🔭 Target</button>
     <button class="music-btn" id="musicToggleBtn" title="Toggle Music" aria-label="Toggle Music">🎵</button>
   </div>
 
@@ -253,17 +271,18 @@
   <!-- Start Screen -->
   <div class="overlay" id="startOverlay">
     <h1>🎯 Elf Target Toss</h1>
-    <p>Help your elf hurl snowballs across the North Pole Valley! Drag back and release to dial in your power and arc, and knock over the target on the opposite cliff!</p>
+    <p>Swipe across the valley to scout distant targets, watch the updrafts and downdrafts, and pull back from your elf to hurl trick-shot snowballs over ice pillars and off candy bounce pads!</p>
     <div class="best-pill" id="startBestText">🏆 Best Score (EASY): 0</div>
     <div class="legend">
-      <span>🎯 Topple Target: +15</span>
-      <span>💥 Bullseye Hit: +25</span>
-      <span>⚪ Spare Shot: +10</span>
+      <span>🎯 Topple: +15</span>
+      <span>💥 Bullseye: +25</span>
+      <span>🍬 Bounce Trick: +10</span>
+      <span>💨 Up/Down Wind</span>
     </div>
     <div class="diff-group">
       <button class="diff-btn active" data-diff="easy">Easy (4 ⚪)</button>
       <button class="diff-btn" data-diff="medium">Medium (3 ⚪)</button>
-      <button class="diff-btn" data-diff="hard">Hard (3 ⚪ + Wind)</button>
+      <button class="diff-btn" data-diff="hard">Hard (Strong Wind)</button>
     </div>
     <button class="action-btn" id="startBtn">Start Tossing</button>
     <a class="secondary-btn" href="../">⬅ Back to Trophy Hub</a>
@@ -278,7 +297,7 @@
     <div class="diff-group">
       <button class="diff-btn active" data-diff="easy">Easy (4 ⚪)</button>
       <button class="diff-btn" data-diff="medium">Medium (3 ⚪)</button>
-      <button class="diff-btn" data-diff="hard">Hard (3 ⚪ + Wind)</button>
+      <button class="diff-btn" data-diff="hard">Hard (Strong Wind)</button>
     </div>
     <button class="action-btn" id="restartBtn">Play Again</button>
     <a class="secondary-btn" href="../">⬅ Back to Trophy Hub</a>
@@ -302,6 +321,7 @@ const wrapper = document.getElementById("gameWrapper");
 const scoreEl = document.getElementById("scoreVal");
 const roundEl = document.getElementById("roundVal");
 const shotsEl = document.getElementById("shotsVal");
+const scoutBtn = document.getElementById("scoutBtn");
 const musicToggleBtn = document.getElementById("musicToggleBtn");
 const startBestText = document.getElementById("startBestText");
 const startOverlay = document.getElementById("startOverlay");
@@ -484,6 +504,10 @@ function sfxThrow() {
   playTone(250, "sine", 0.16, 0.14, 580);
 }
 
+function sfxBounce() {
+  playTone(392, "sine", 0.16, 0.18, 784);
+}
+
 function sfxHitTarget(isCrit) {
   playTone(isCrit ? 587.33 : 440, "triangle", 0.14, 0.16, isCrit ? 880 : 660);
   if (isCrit) {
@@ -502,9 +526,9 @@ function sfxSplash() {
 }
 
 const DIFFICULTIES = {
-  easy:   { shots: 4, spareBonus: 10, targetScale: 1.15, windMax: 0 },
-  medium: { shots: 3, spareBonus: 15, targetScale: 1.0,  windMax: 0 },
-  hard:   { shots: 3, spareBonus: 20, targetScale: 0.9,  windMax: 95 }
+  easy:   { shots: 4, spareBonus: 10, targetScale: 1.15, windStrength: 95 },
+  medium: { shots: 3, spareBonus: 15, targetScale: 1.0,  windStrength: 165 },
+  hard:   { shots: 3, spareBonus: 20, targetScale: 0.9,  windStrength: 245 }
 };
 
 const TARGET_KINDS = ["bullseye", "elf", "reindeer", "tree"];
@@ -517,20 +541,32 @@ let shotsLeft = 4;
 let lastTime = 0;
 let shakeTimer = 0;
 let roundClearTimer = 0;
-let windAccel = 0;
 
-// Valley Geometry & Entities
-let leftCliff = { x: 0, w: 96, topY: 500 };
-let rightCliff = { x: 280, w: 120, topY: 480 };
+// 2-Axis Canyon Wind (vx accel + vy updraft/downdraft accel!)
+let wind = { ax: 0, ay: 0, label: "", arrow: "" };
+
+// Wide Valley World & Camera Panning
+let worldWidth = 1350;
+let cameraX = 0;
+let cameraTargetX = 0;
+let scoutTimer = 0;
+let isPanningCamera = false;
+let panStartScreenX = 0;
+let panStartCamX = 0;
+
+let leftCliff = { x: 0, w: 120, topY: 500 };
+let rightCliff = { x: 1120, w: 230, topY: 480 };
+let obstacles = [];  // Ice pillars & overhangs
+let bouncePads = []; // Candy-cane trampolines for trick shots
 let targetObj = null;
 let elfAnim = { throwTimer: 0 };
 let snowball = null;
-let lastShotArc = []; // Ghost trajectory of previous shot so player can adjust power & angle!
+let lastShotArc = [];
 let particles = [];
 let popups = [];
 let snowflakes = [];
 
-// Slingshot / Aiming state
+// Slingshot aiming state
 let isAiming = false;
 let dragStart = null;
 let dragCurrent = null;
@@ -572,10 +608,9 @@ function setDifficulty(diff) {
 }
 
 function initBackdrop() {
-  const width = wrapper.clientWidth || 400;
   const height = wrapper.clientHeight || 720;
-  snowflakes = Array.from({ length: 34 }, () => ({
-    x: Math.random() * width,
+  snowflakes = Array.from({ length: 58 }, () => ({
+    x: Math.random() * worldWidth,
     y: Math.random() * height,
     r: 1.5 + Math.random() * 2.5,
     speed: 25 + Math.random() * 45,
@@ -599,9 +634,15 @@ document.querySelectorAll(".diff-btn").forEach(btn => {
 });
 refreshBestLabels();
 
+scoutBtn.addEventListener("click", (e) => {
+  e.stopPropagation();
+  if (gameState !== "playing" || snowball) return;
+  scoutTimer = 2.0;
+});
+
 function getElfHandPos() {
   return {
-    x: leftCliff.x + leftCliff.w - 28,
+    x: leftCliff.x + leftCliff.w - 30,
     y: leftCliff.topY - 42
   };
 }
@@ -613,7 +654,7 @@ function updateHud() {
 }
 
 function addPopup(x, y, text, color) {
-  popups.push({ x, y, text, color, life: 1.1, maxLife: 1.1 });
+  popups.push({ x, y, text, color, life: 1.15, maxLife: 1.15 });
 }
 
 function burstParticles(x, y, color, count = 16) {
@@ -633,8 +674,19 @@ function burstParticles(x, y, color, count = 16) {
   }
 }
 
+function pickCanyonWind(strength) {
+  // 4 distinct wind modes that noticeably curve the snowball's arc!
+  const modes = [
+    { ax: 0,              ay: -strength * 1.15, label: "UPDRAFT",   arrow: "⬆" },
+    { ax: 0,              ay:  strength * 1.15, label: "DOWNDRAFT", arrow: "⬇" },
+    { ax: -strength * 0.9, ay: -strength * 0.45, label: "HEADWIND",  arrow: "↖" },
+    { ax:  strength * 0.9, ay:  strength * 0.55, label: "TAILWIND",  arrow: "↘" }
+  ];
+  return modes[Math.floor(Math.random() * modes.length)];
+}
+
 function setupRound(roundNum) {
-  const width = wrapper.clientWidth || 400;
+  const viewW = wrapper.clientWidth || 400;
   const height = wrapper.clientHeight || 720;
   const cfg = DIFFICULTIES[currentDiff];
 
@@ -643,27 +695,98 @@ function setupRound(roundNum) {
   lastShotArc = [];
   roundClearTimer = 0;
   isAiming = false;
+  isPanningCamera = false;
   dragStart = null;
   dragCurrent = null;
+  obstacles = [];
+  bouncePads = [];
+
+  // Valley grows wider across rounds so you must pan to see the far target!
+  worldWidth = Math.max(viewW * 2.15, 980 + Math.min(480, (roundNum - 1) * 75));
+  initBackdrop();
 
   // Left cliff (player elf)
-  const leftW = Math.max(82, width * 0.21);
-  const leftTopY = height * (0.64 + (Math.random() - 0.5) * 0.08);
+  const leftW = 126;
+  const leftTopY = height * (0.66 + (Math.random() - 0.5) * 0.06);
   leftCliff = { x: 0, w: leftW, topY: leftTopY };
 
-  // Right cliff (opposite side of valley — distance & height vary each round!)
-  const minRightX = Math.max(width * 0.52, leftW + 135);
-  const maxRightX = width - 86;
-  const rightX = minRightX + Math.random() * Math.max(20, maxRightX - minRightX);
+  // Right cliff far across the valley
+  const rightW = 190;
+  const rightX = worldWidth - rightW;
   const rightTopY = height * (0.48 + Math.random() * 0.24);
-  rightCliff = { x: rightX, w: width - rightX, topY: rightTopY };
+  rightCliff = { x: rightX, w: rightW, topY: rightTopY };
+
+  // Trick-shot obstacle layouts!
+  const layout = (roundNum - 1) % 4;
+  const midX = (leftCliff.w + rightCliff.x) * 0.5;
+
+  if (layout === 0) {
+    // Layout 0: High Glacial Ice Spire in mid-valley — lob high over it!
+    obstacles.push({
+      x: midX - 24,
+      y: height * 0.40,
+      w: 48,
+      h: height - height * 0.40,
+      kind: "spire"
+    });
+  } else if (layout === 1) {
+    // Layout 1: Candy-Cane Bounce Pad in canyon floor + Tall Cliff Wall protecting target!
+    obstacles.push({
+      x: rightCliff.x - 18,
+      y: rightCliff.topY - 125,
+      w: 28,
+      h: 130,
+      kind: "wall"
+    });
+    bouncePads.push({
+      x: midX + 35,
+      y: height - 68,
+      w: 94,
+      h: 18,
+      boostVy: -690,
+      boostVx: 240
+    });
+  } else if (layout === 2) {
+    // Layout 2: Hanging Icicle Arch — thread the needle underneath OR lob way over!
+    obstacles.push({
+      x: midX - 30,
+      y: 0,
+      w: 60,
+      h: height * 0.44,
+      kind: "icicle"
+    });
+  } else {
+    // Layout 3: Twin Staggered Ice Pillars + Mid-Air Candy Bounce Pad
+    obstacles.push({
+      x: leftCliff.w + (rightCliff.x - leftCliff.w) * 0.34,
+      y: height * 0.48,
+      w: 42,
+      h: height - height * 0.48,
+      kind: "spire"
+    });
+    obstacles.push({
+      x: leftCliff.w + (rightCliff.x - leftCliff.w) * 0.68,
+      y: 0,
+      w: 42,
+      h: height * 0.43,
+      kind: "icicle"
+    });
+    bouncePads.push({
+      x: midX - 36,
+      y: height - 74,
+      w: 90,
+      h: 18,
+      boostVy: -650,
+      boostVx: 270
+    });
+  }
 
   // Target perched on the opposite cliff ledge
   const kind = TARGET_KINDS[(roundNum - 1) % TARGET_KINDS.length];
   const scale = cfg.targetScale;
-  const targetH = Math.round(74 * scale);
-  const targetW = Math.round(46 * scale);
-  const targetX = rightCliff.x + Math.min(rightCliff.w * 0.45, 38);
+  const targetH = Math.round(76 * scale);
+  const targetW = Math.round(48 * scale);
+  const targetX = rightCliff.x + 68;
 
   targetObj = {
     kind,
@@ -671,15 +794,19 @@ function setupRound(roundNum) {
     baseY: rightCliff.topY,
     w: targetW,
     h: targetH,
-    tilt: 0,       // 0 = upright, PI/2 = knocked flat off cliff
+    tilt: 0,
     tiltVel: 0,
-    hp: 2,         // 1 bullseye OR 2 regular hits knocks it over!
+    hp: 2,
     tipped: false
   };
 
-  windAccel = cfg.windMax > 0
-    ? (Math.random() < 0.5 ? -1 : 1) * (30 + Math.random() * (cfg.windMax - 30))
-    : 0;
+  wind = pickCanyonWind(cfg.windStrength);
+
+  // Start camera panned to the target so player sees it, then smoothly glide back to the Elf!
+  const maxCamX = Math.max(0, worldWidth - viewW);
+  cameraX = maxCamX;
+  cameraTargetX = 0;
+  scoutTimer = 1.65;
 
   updateHud();
 }
@@ -704,13 +831,14 @@ function startGame() {
 function endGame() {
   gameState = "gameover";
   isAiming = false;
+  isPanningCamera = false;
   stopMusic();
   const { best, isNew } = saveBestScore(currentDiff, score);
   refreshBestLabels();
 
   const starsEarned = typeof ElfProgress !== "undefined"
-    ? ElfProgress.awardStars(GAME_ID, score, [45, 110, 190])
-    : (score >= 190 ? 3 : score >= 110 ? 2 : 1);
+    ? ElfProgress.awardStars(GAME_ID, score, [55, 130, 220])
+    : (score >= 220 ? 3 : score >= 130 ? 2 : 1);
 
   endTitle.textContent = "Out of Snowballs!";
   newBestBadge.classList.toggle("hidden", !isNew || score === 0);
@@ -723,19 +851,18 @@ function getThrowVector() {
   if (!dragStart || !dragCurrent) return null;
   const dx = dragStart.x - dragCurrent.x;
   const dy = dragStart.y - dragCurrent.y;
-  const maxPull = 145;
+  const maxPull = 155;
   const pullDist = Math.min(maxPull, Math.hypot(dx, dy));
   if (pullDist < 14) return null;
 
-  // Allow pulling back-and-down (slingshot style) to launch up-and-right across the valley
   const rawAngle = Math.atan2(dy, dx);
-  // Clamp launch angle between 12 deg and 80 deg upward-right so shots always arc toward the valley
-  const minAng = -80 * (Math.PI / 180);
-  const maxAng = -12 * (Math.PI / 180);
+  const minAng = -82 * (Math.PI / 180);
+  const maxAng = -10 * (Math.PI / 180);
   const angle = Math.max(minAng, Math.min(maxAng, rawAngle));
 
   const powerPct = Math.round((pullDist / maxPull) * 100);
-  const speed = 260 + (pullDist / maxPull) * 680;
+  // Higher top speed so snowballs can cross the wide 2-screen valley!
+  const speed = 340 + (pullDist / maxPull) * 840;
   const deg = Math.round(-angle * (180 / Math.PI));
 
   return {
@@ -756,50 +883,76 @@ function getCanvasCoords(e) {
 
 canvas.addEventListener("pointerdown", (e) => {
   e.preventDefault();
-  if (gameState !== "playing" || snowball !== null || shotsLeft <= 0 || roundClearTimer > 0) return;
+  if (gameState !== "playing" || snowball !== null || roundClearTimer > 0) return;
   initAudio();
   const pos = getCanvasCoords(e);
-  isAiming = true;
-  dragStart = pos;
-  dragCurrent = pos;
+  scoutTimer = 0;
+
+  // Convert screen touch to world X to check if grabbing near the Elf or panning the valley
+  const worldTouchX = pos.x + cameraX;
+  const hand = getElfHandPos();
+
+  if (shotsLeft > 0 && Math.hypot(worldTouchX - hand.x, pos.y - hand.y) <= 135) {
+    isAiming = true;
+    dragStart = pos;
+    dragCurrent = pos;
+  } else {
+    // Drag anywhere else in the sky/valley to pan the camera and inspect the target!
+    isPanningCamera = true;
+    panStartScreenX = pos.x;
+    panStartCamX = cameraX;
+  }
 });
 
 canvas.addEventListener("pointermove", (e) => {
-  if (!isAiming || gameState !== "playing") return;
-  dragCurrent = getCanvasCoords(e);
+  if (gameState !== "playing") return;
+  const pos = getCanvasCoords(e);
+  if (isAiming) {
+    dragCurrent = pos;
+  } else if (isPanningCamera) {
+    const viewW = wrapper.clientWidth || 400;
+    const maxCamX = Math.max(0, worldWidth - viewW);
+    const deltaX = pos.x - panStartScreenX;
+    cameraX = Math.max(0, Math.min(maxCamX, panStartCamX - deltaX));
+    cameraTargetX = cameraX;
+  }
 });
 
 canvas.addEventListener("pointerup", () => {
-  if (!isAiming || gameState !== "playing") return;
-  const vec = getThrowVector();
-  isAiming = false;
+  if (gameState !== "playing") return;
+  if (isAiming) {
+    const vec = getThrowVector();
+    isAiming = false;
 
-  if (vec && shotsLeft > 0 && !snowball) {
-    shotsLeft--;
-    updateHud();
-    const hand = getElfHandPos();
-    elfAnim.throwTimer = 0.35;
-    lastShotArc = [];
+    if (vec && shotsLeft > 0 && !snowball) {
+      shotsLeft--;
+      updateHud();
+      const hand = getElfHandPos();
+      elfAnim.throwTimer = 0.35;
+      lastShotArc = [];
 
-    snowball = {
-      x: hand.x,
-      y: hand.y,
-      prevX: hand.x,
-      prevY: hand.y,
-      vx: vec.vx,
-      vy: vec.vy,
-      r: 10,
-      trail: []
-    };
-    sfxThrow();
+      snowball = {
+        x: hand.x,
+        y: hand.y,
+        prevX: hand.x,
+        prevY: hand.y,
+        vx: vec.vx,
+        vy: vec.vy,
+        r: 10,
+        bounced: false,
+        trail: []
+      };
+      sfxThrow();
+    }
+    dragStart = null;
+    dragCurrent = null;
   }
-
-  dragStart = null;
-  dragCurrent = null;
+  isPanningCamera = false;
 });
 
 canvas.addEventListener("pointercancel", () => {
   isAiming = false;
+  isPanningCamera = false;
   dragStart = null;
   dragCurrent = null;
 });
@@ -816,39 +969,76 @@ function distToSegment(px, py, x1, y1, x2, y2) {
 }
 
 function update(dt) {
-  const width = wrapper.clientWidth;
-  const height = wrapper.clientHeight;
+  const viewW = wrapper.clientWidth || 400;
+  const height = wrapper.clientHeight || 720;
   const cfg = DIFFICULTIES[currentDiff];
-  const gravity = 560;
+  const gravity = 540;
+  const maxCamX = Math.max(0, worldWidth - viewW);
 
   if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - dt);
   if (elfAnim.throwTimer > 0) elfAnim.throwTimer = Math.max(0, elfAnim.throwTimer - dt);
 
+  // Camera logic: follow flying snowball -> scout target -> return to Elf
+  if (snowball) {
+    cameraTargetX = Math.max(0, Math.min(maxCamX, snowball.x - viewW * 0.42));
+    cameraX += (cameraTargetX - cameraX) * Math.min(1, dt * 8);
+  } else if (scoutTimer > 0) {
+    scoutTimer -= dt;
+    cameraTargetX = maxCamX;
+    cameraX += (cameraTargetX - cameraX) * Math.min(1, dt * 5);
+  } else if (!isPanningCamera && !isAiming && roundClearTimer === 0) {
+    // Gently glide back to Elf if panned away
+    cameraTargetX = 0;
+    cameraX += (cameraTargetX - cameraX) * Math.min(1, dt * 3.5);
+  }
+
   snowflakes.forEach(f => {
-    f.y += f.speed * dt;
+    f.y += (f.speed + wind.ay * 0.35) * dt;
     f.drift += dt * 2;
-    f.x += (Math.sin(f.drift) * 14 + windAccel * 0.25) * dt;
+    f.x += (Math.sin(f.drift) * 14 + wind.ax * 0.35) * dt;
     if (f.y > height) {
       f.y = -5;
-      f.x = Math.random() * width;
+      f.x = Math.random() * worldWidth;
+    } else if (f.y < -10) {
+      f.y = height;
     }
-    if (f.x < 0) f.x += width;
-    if (f.x > width) f.x -= width;
+    if (f.x < 0) f.x += worldWidth;
+    if (f.x > worldWidth) f.x -= worldWidth;
   });
 
-  // Update active snowball flying across the valley
+  // Update active snowball
   if (snowball) {
     snowball.prevX = snowball.x;
     snowball.prevY = snowball.y;
     snowball.trail.push({ x: snowball.x, y: snowball.y });
     lastShotArc.push({ x: snowball.x, y: snowball.y });
 
-    snowball.vy += gravity * dt;
-    snowball.vx += windAccel * dt;
+    // Apply gravity + BOTH horizontal and vertical wind!
+    snowball.vy += (gravity + wind.ay) * dt;
+    snowball.vx += wind.ax * dt;
     snowball.x += snowball.vx * dt;
     snowball.y += snowball.vy * dt;
 
-    // Check collision against Target on the opposite cliff
+    // 1. Check Candy-Cane Bounce Pads (Trick-Shot Trampolines!)
+    for (const pad of bouncePads) {
+      if (
+        snowball.x + snowball.r > pad.x &&
+        snowball.x - snowball.r < pad.x + pad.w &&
+        snowball.y + snowball.r >= pad.y &&
+        snowball.y - snowball.r <= pad.y + pad.h &&
+        snowball.vy > 0
+      ) {
+        snowball.y = pad.y - snowball.r;
+        snowball.vy = pad.boostVy;
+        snowball.vx = Math.max(snowball.vx * 0.85, pad.boostVx);
+        snowball.bounced = true;
+        sfxBounce();
+        burstParticles(snowball.x, pad.y, "#ffd54f", 14);
+        addPopup(snowball.x, pad.y - 16, "🍬 CANDY BOUNCE!", "#ffd54f");
+      }
+    }
+
+    // 2. Check Collision against Target on Opposite Cliff
     if (targetObj && !targetObj.tipped) {
       const targetCenterY = targetObj.baseY - targetObj.h * 0.58;
       const hitRadius = targetObj.w * 0.62 + snowball.r;
@@ -863,47 +1053,62 @@ function update(dt) {
 
       if (dist <= hitRadius) {
         const isBullseye = dist <= targetObj.w * 0.28 || snowball.y <= targetObj.baseY - targetObj.h * 0.65;
+        const trickBonus = snowball.bounced ? 10 : 0;
         shakeTimer = 0.22;
         burstParticles(snowball.x, snowball.y, "#ffffff", 18);
 
         if (isBullseye || targetObj.hp <= 1) {
           targetObj.tipped = true;
           targetObj.tiltVel = 4.6;
-          const pts = isBullseye ? 25 : 15;
+          const pts = (isBullseye ? 25 : 15) + trickBonus;
           score += pts;
           updateHud();
           sfxHitTarget(isBullseye);
-          addPopup(
-            targetObj.x - 10,
-            targetCenterY - 28,
-            isBullseye ? `💥 BULLSEYE TOPPLE! +${pts}` : `🎯 TARGET TOPPLED! +${pts}`,
-            isBullseye ? "#ffd54f" : "#69f0ae"
-          );
+          const msg = snowball.bounced
+            ? `🍬 TRICK TOPPLE! +${pts}`
+            : isBullseye
+              ? `💥 BULLSEYE TOPPLE! +${pts}`
+              : `🎯 TARGET TOPPLED! +${pts}`;
+          addPopup(targetObj.x - 10, targetCenterY - 28, msg, isBullseye || snowball.bounced ? "#ffd54f" : "#69f0ae");
         } else {
           targetObj.hp--;
           targetObj.tiltVel = 1.65;
-          score += 5;
+          const pts = 5 + trickBonus;
+          score += pts;
           updateHud();
           sfxHitTarget(false);
-          addPopup(targetObj.x - 10, targetCenterY - 24, "❄️ WOBBLE! +5 (1 More Hit!)", "#40c4ff");
+          addPopup(targetObj.x - 10, targetCenterY - 24, `❄️ WOBBLE! +${pts} (1 More Hit!)`, "#40c4ff");
         }
 
         snowball = null;
       }
     }
 
-    // Check if snowball hits the opposite cliff wall or drops into the valley
+    // 3. Check Ice Obstacles, Cliffs, or Valley River
     if (snowball) {
-      const hitRightCliff = snowball.x + snowball.r >= rightCliff.x && snowball.y + snowball.r >= rightCliff.topY;
-      const outOfBounds = snowball.y > height + 20 || snowball.x > width + 30 || snowball.x < -30;
+      let crashed = false;
+      for (const obs of obstacles) {
+        if (
+          snowball.x + snowball.r > obs.x &&
+          snowball.x - snowball.r < obs.x + obs.w &&
+          snowball.y + snowball.r > obs.y &&
+          snowball.y - snowball.r < obs.y + obs.h
+        ) {
+          crashed = true;
+          break;
+        }
+      }
 
-      if (hitRightCliff || outOfBounds) {
-        const splashX = Math.max(20, Math.min(width - 20, snowball.x));
-        const splashY = hitRightCliff ? snowball.y : height - 30;
+      const hitRightCliff = snowball.x + snowball.r >= rightCliff.x && snowball.y + snowball.r >= rightCliff.topY;
+      const outOfBounds = snowball.y > height - 28 || snowball.x > worldWidth + 30 || snowball.x < -30;
+
+      if (crashed || hitRightCliff || outOfBounds) {
+        const splashX = Math.max(20, Math.min(worldWidth - 20, snowball.x));
+        const splashY = Math.min(height - 34, snowball.y);
         burstParticles(splashX, splashY, "#bae6fd", 14);
         sfxSplash();
         if (!targetObj.tipped) {
-          addPopup(splashX, Math.min(height - 70, splashY - 12), "SPLASH!", "#90caf9");
+          addPopup(splashX, Math.max(80, splashY - 14), crashed ? "❄️ BLOCKED!" : "SPLASH!", "#90caf9");
         }
         snowball = null;
       }
@@ -916,7 +1121,6 @@ function update(dt) {
       targetObj.tiltVel += 9.5 * dt;
       targetObj.tilt = Math.min(Math.PI * 0.52, targetObj.tilt + targetObj.tiltVel * dt);
     } else if (targetObj.tilt > 0 || targetObj.tiltVel !== 0) {
-      // Wobble back upright if only grazed once
       targetObj.tilt += targetObj.tiltVel * dt;
       targetObj.tiltVel -= targetObj.tilt * 18 * dt;
       targetObj.tiltVel *= Math.pow(0.15, dt);
@@ -946,13 +1150,13 @@ function update(dt) {
 
   // Round clear transition
   if (targetObj && targetObj.tipped && roundClearTimer === 0) {
-    roundClearTimer = 1.45;
+    roundClearTimer = 1.5;
     sfxTopple();
     if (shotsLeft > 0) {
       const bonus = shotsLeft * cfg.spareBonus;
       score += bonus;
       updateHud();
-      addPopup(width * 0.5, height * 0.3, `⚪ SPARE SHOT BONUS: +${bonus}!`, "#ffd54f");
+      addPopup(targetObj.x - 40, targetObj.baseY - 120, `⚪ SPARE SHOT BONUS: +${bonus}!`, "#ffd54f");
     }
   }
 
@@ -972,44 +1176,38 @@ function update(dt) {
 }
 
 function drawElfThrower() {
-  const footX = leftCliff.x + leftCliff.w - 34;
+  const footX = leftCliff.x + leftCliff.w - 36;
   const footY = leftCliff.topY;
 
   ctx.save();
   ctx.translate(footX, footY);
 
-  // Boots
   ctx.fillStyle = "#3e2723";
   ctx.beginPath();
   ctx.roundRect(-11, -8, 10, 8, 3);
   ctx.roundRect(2, -8, 10, 8, 3);
   ctx.fill();
 
-  // Green Elf Tunic
   ctx.fillStyle = "#2e7d32";
   ctx.beginPath();
   ctx.roundRect(-12, -32, 24, 25, 6);
   ctx.fill();
 
-  // Black Belt & Gold Buckle
   ctx.fillStyle = "#1b263b";
   ctx.fillRect(-12, -20, 24, 5);
   ctx.fillStyle = "#ffd54f";
   ctx.fillRect(-3, -21, 6, 7);
 
-  // Head
   ctx.fillStyle = "#ffcc80";
   ctx.beginPath();
   ctx.arc(0, -42, 11, 0, Math.PI * 2);
   ctx.fill();
 
-  // Eye & Smile looking right toward the valley
   ctx.fillStyle = "#1b263b";
   ctx.beginPath();
   ctx.arc(5, -43, 2, 0, Math.PI * 2);
   ctx.fill();
 
-  // Pointy Elf Hat
   ctx.fillStyle = "#e53935";
   ctx.beginPath();
   ctx.moveTo(-12, -49);
@@ -1024,7 +1222,6 @@ function drawElfThrower() {
   ctx.arc(-4, -68, 3.5, 0, Math.PI * 2);
   ctx.fill();
 
-  // Throwing arm
   ctx.strokeStyle = "#43a047";
   ctx.lineWidth = 6;
   ctx.lineCap = "round";
@@ -1048,7 +1245,6 @@ function drawTargetOnCliff(t) {
   ctx.translate(t.x, t.baseY);
   ctx.rotate(t.tilt);
 
-  // Hinged Wooden Stand Base
   ctx.fillStyle = "#5d4037";
   ctx.fillRect(-5, -t.h * 0.45, 10, t.h * 0.45);
 
@@ -1129,7 +1325,6 @@ function drawTargetOnCliff(t) {
     ctx.arc(-r * 0.45, centerY + 3, 5.5, 0, Math.PI * 2);
     ctx.fill();
   } else {
-    // Decorated Christmas Tree Target
     ctx.fillStyle = "#fff8e1";
     ctx.beginPath();
     ctx.arc(0, centerY, r, 0, Math.PI * 2);
@@ -1156,8 +1351,8 @@ function drawTargetOnCliff(t) {
 }
 
 function draw() {
-  const width = wrapper.clientWidth;
-  const height = wrapper.clientHeight;
+  const viewW = wrapper.clientWidth || 400;
+  const height = wrapper.clientHeight || 720;
 
   ctx.save();
   if (shakeTimer > 0) {
@@ -1165,51 +1360,74 @@ function draw() {
     ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
   }
 
-  // Starry Twilight Valley Sky
+  // Sky Gradient
   const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
   skyGrad.addColorStop(0, "#081226");
   skyGrad.addColorStop(0.55, "#15325b");
   skyGrad.addColorStop(1, "#1e4478");
   ctx.fillStyle = skyGrad;
-  ctx.fillRect(0, 0, width, height);
+  ctx.fillRect(0, 0, viewW, height);
 
-  // Distant Mountain Peaks across the background
+  // Parallax Distant Mountain Peaks across wide valley
   ctx.fillStyle = "#193b6b";
   ctx.beginPath();
-  ctx.moveTo(0, height * 0.62);
-  ctx.lineTo(width * 0.25, height * 0.34);
-  ctx.lineTo(width * 0.52, height * 0.58);
-  ctx.lineTo(width * 0.78, height * 0.31);
-  ctx.lineTo(width, height * 0.55);
-  ctx.lineTo(width, height);
+  ctx.moveTo(0, height * 0.64);
+  for (let mx = 0; mx <= worldWidth + 240; mx += 240) {
+    const px = mx - cameraX * 0.45;
+    ctx.lineTo(px + 120, height * 0.32);
+    ctx.lineTo(px + 240, height * 0.60);
+  }
+  ctx.lineTo(viewW, height);
   ctx.lineTo(0, height);
   ctx.closePath();
   ctx.fill();
 
+  // Translate into wide valley world space!
+  ctx.save();
+  ctx.translate(-cameraX, 0);
+
   // Valley River at bottom of canyon
   ctx.fillStyle = "#4fc3f7";
-  ctx.fillRect(0, height - 34, width, 34);
+  ctx.fillRect(0, height - 34, worldWidth, 34);
   ctx.fillStyle = "rgba(255, 255, 255, 0.35)";
-  ctx.fillRect(0, height - 34, width, 5);
+  ctx.fillRect(0, height - 34, worldWidth, 5);
 
-  // Wind indicator on Hard
-  if (windAccel !== 0 && gameState === "playing") {
-    ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
-    ctx.beginPath();
-    ctx.roundRect(width / 2 - 74, 54, 148, 25, 12);
-    ctx.fill();
-    ctx.font = "bold 12px 'Segoe UI', Arial, sans-serif";
-    ctx.fillStyle = "#bae6fd";
-    ctx.textAlign = "center";
-    ctx.fillText(windAccel > 0 ? "💨 WIND: RIGHT ➡" : "⬅ WIND: LEFT 💨", width / 2, 71);
-  }
-
-  // Falling snow
+  // Falling snow across world
   ctx.fillStyle = "rgba(255, 255, 255, 0.78)";
   snowflakes.forEach(f => {
     ctx.beginPath();
     ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
     ctx.fill();
+  });
+
+  // Trick-Shot Obstacles (Ice Spires, Hanging Icicles, Walls)
+  obstacles.forEach(obs => {
+    const iceGrad = ctx.createLinearGradient(obs.x, obs.y, obs.x + obs.w, obs.y);
+    iceGrad.addColorStop(0, "#81d4fa");
+    iceGrad.addColorStop(0.5, "#e1f5fe");
+    iceGrad.addColorStop(1, "#4fc3f7");
+    ctx.fillStyle = iceGrad;
+    ctx.beginPath();
+    ctx.roundRect(obs.x, obs.y, obs.w, obs.h, 8);
+    ctx.fill();
+    ctx.strokeStyle = "#0288d1";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  });
+
+  // Candy-Cane Bounce Pads (Trick-Shot Trampolines)
+  bouncePads.forEach(pad => {
+    ctx.fillStyle = "#e53935";
+    ctx.beginPath();
+    ctx.roundRect(pad.x, pad.y, pad.w, pad.h, 9);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    for (let sx = pad.x + 10; sx < pad.x + pad.w - 12; sx += 20) {
+      ctx.fillRect(sx, pad.y + 2, 8, pad.h - 4);
+    }
+    ctx.strokeStyle = "#ffd54f";
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
   });
 
   // Left Cliff (Player Elf Side)
@@ -1221,30 +1439,28 @@ function draw() {
   ctx.lineTo(0, height);
   ctx.closePath();
   ctx.fill();
-  // Snow cap
   ctx.fillStyle = "#e3f2fd";
   ctx.beginPath();
   ctx.roundRect(-6, leftCliff.topY - 4, leftCliff.w + 10, 14, 6);
   ctx.fill();
 
-  // Right Cliff (Target Side across the valley)
+  // Right Cliff (Target Side across the wide valley)
   ctx.fillStyle = "#37474f";
   ctx.beginPath();
   ctx.moveTo(rightCliff.x, rightCliff.topY);
-  ctx.lineTo(width, rightCliff.topY);
-  ctx.lineTo(width, height);
+  ctx.lineTo(worldWidth, rightCliff.topY);
+  ctx.lineTo(worldWidth, height);
   ctx.lineTo(rightCliff.x + 16, height);
   ctx.closePath();
   ctx.fill();
-  // Snow cap
   ctx.fillStyle = "#e3f2fd";
   ctx.beginPath();
   ctx.roundRect(rightCliff.x - 4, rightCliff.topY - 4, rightCliff.w + 10, 14, 6);
   ctx.fill();
 
-  // Ghost trajectory from previous shot (helps kids dial in distance!)
+  // Ghost trajectory from previous shot
   if (lastShotArc.length > 2 && !snowball && gameState === "playing") {
-    ctx.fillStyle = "rgba(255, 255, 255, 0.22)";
+    ctx.fillStyle = "rgba(255, 255, 255, 0.24)";
     for (let i = 0; i < lastShotArc.length; i += 3) {
       ctx.beginPath();
       ctx.arc(lastShotArc[i].x, lastShotArc[i].y, 2.5, 0, Math.PI * 2);
@@ -1262,38 +1478,36 @@ function draw() {
     const vec = getThrowVector();
     if (vec) {
       ctx.fillStyle = "rgba(255, 213, 79, 0.92)";
-      for (let step = 1; step <= 12; step++) {
+      for (let step = 1; step <= 13; step++) {
         const t = step * 0.055;
-        const px = hand.x + vec.vx * t + 0.5 * windAccel * t * t;
-        const py = hand.y + vec.vy * t + 0.5 * 560 * t * t;
+        const px = hand.x + vec.vx * t + 0.5 * wind.ax * t * t;
+        const py = hand.y + vec.vy * t + 0.5 * (540 + wind.ay) * t * t;
         if (py > height) break;
         ctx.beginPath();
-        ctx.arc(px, py, Math.max(2.5, 6 - step * 0.28), 0, Math.PI * 2);
+        ctx.arc(px, py, Math.max(2.5, 6 - step * 0.26), 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // Angle & Power HUD readout near Elf
-      ctx.fillStyle = "rgba(13, 27, 51, 0.85)";
+      ctx.fillStyle = "rgba(13, 27, 51, 0.88)";
       ctx.beginPath();
-      ctx.roundRect(hand.x - 10, hand.y - 68, 108, 26, 10);
+      ctx.roundRect(hand.x - 8, hand.y - 72, 112, 26, 10);
       ctx.fill();
       ctx.font = "bold 12px 'Segoe UI', Arial, sans-serif";
       ctx.fillStyle = "#ffd54f";
       ctx.textAlign = "center";
-      ctx.fillText(`${vec.deg}°  •  ${vec.powerPct}%`, hand.x + 44, hand.y - 51);
+      ctx.fillText(`${vec.deg}°  •  ${vec.powerPct}%`, hand.x + 48, hand.y - 55);
     }
   } else if (!snowball && shotsLeft > 0 && gameState === "playing" && roundClearTimer === 0) {
-    // Snowball held in Elf's hand
     ctx.fillStyle = "#ffffff";
     ctx.beginPath();
     ctx.arc(hand.x, hand.y, 9, 0, Math.PI * 2);
     ctx.fill();
 
-    if (round === 1 && shotsLeft >= 3) {
+    if (round === 1 && shotsLeft >= 3 && cameraX < 40) {
       ctx.font = "bold 13px 'Segoe UI', Arial, sans-serif";
       ctx.fillStyle = "#ffd54f";
       ctx.textAlign = "left";
-      ctx.fillText("↙ Drag back & release to arc!", hand.x - 12, hand.y - 44);
+      ctx.fillText("↙ Pull back from Elf to throw! (Swipe sky to look)", hand.x - 10, hand.y - 46);
     }
   }
 
@@ -1339,6 +1553,37 @@ function draw() {
     ctx.fillText(pop.text, pop.x, pop.y);
   });
   ctx.globalAlpha = 1;
+
+  ctx.restore(); // End camera transform
+
+  // Fixed Screen-Space 2-Axis Wind Gauge & Target Distance Indicator
+  if (gameState === "playing") {
+    ctx.fillStyle = "rgba(13, 27, 51, 0.82)";
+    ctx.beginPath();
+    ctx.roundRect(viewW / 2 - 92, 54, 184, 26, 13);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.font = "bold 12px 'Segoe UI', Arial, sans-serif";
+    ctx.fillStyle = "#bae6fd";
+    ctx.textAlign = "center";
+    const windMag = Math.round(Math.hypot(wind.ax, wind.ay) / 20);
+    ctx.fillText(`${wind.arrow} WIND: ${wind.label} (${windMag} kt)`, viewW / 2, 71);
+
+    // Off-screen Target Direction Badge when target is outside current viewport
+    if (targetObj && !targetObj.tipped && targetObj.x > cameraX + viewW - 20) {
+      const distMeters = Math.max(10, Math.round((targetObj.x - getElfHandPos().x) / 14));
+      ctx.fillStyle = "rgba(229, 57, 53, 0.9)";
+      ctx.beginPath();
+      ctx.roundRect(viewW - 118, 92, 108, 26, 13);
+      ctx.fill();
+      ctx.font = "bold 12px 'Segoe UI', Arial, sans-serif";
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText(`🎯 ${distMeters}m ➡`, viewW - 64, 109);
+    }
+  }
 
   ctx.restore();
 }
