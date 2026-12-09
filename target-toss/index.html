@@ -1,0 +1,1356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>7. Elf Target Toss — Elf Games</title>
+<script src="../shared/progress.js?v=2"></script>
+<style>
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+  }
+
+  body {
+    background: #0c1930;
+    color: #fff;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    overflow: hidden;
+  }
+
+  #gameWrapper {
+    position: relative;
+    width: 100vw;
+    max-width: 540px;
+    height: 100vh;
+    max-height: 860px;
+    background: #102442;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+    overflow: hidden;
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+  }
+
+  .hud {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 5px;
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  .hud-pill {
+    background: rgba(13, 27, 51, 0.86);
+    border: 2px solid rgba(255, 255, 255, 0.25);
+    border-radius: 999px;
+    padding: 6px 10px;
+    font-weight: bold;
+    font-size: 0.86rem;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+    white-space: nowrap;
+  }
+
+  .hub-link {
+    pointer-events: auto;
+    text-decoration: none;
+    color: #fff;
+    background: rgba(229, 57, 53, 0.92);
+    border: 2px solid #ffcdd2;
+    border-radius: 999px;
+    padding: 6px 11px;
+    font-weight: bold;
+    font-size: 0.84rem;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+  }
+
+  .music-btn {
+    pointer-events: auto;
+    cursor: pointer;
+    color: #fff;
+    background: rgba(13, 27, 51, 0.88);
+    border: 2px solid rgba(255, 255, 255, 0.3);
+    border-radius: 999px;
+    padding: 5px 10px;
+    font-size: 0.92rem;
+    line-height: 1.2;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+  }
+
+  .music-btn:active {
+    transform: scale(0.93);
+  }
+
+  .overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(10, 21, 42, 0.9);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    text-align: center;
+    z-index: 20;
+  }
+
+  .hidden {
+    display: none !important;
+  }
+
+  .overlay h1 {
+    font-size: 2.05rem;
+    margin-bottom: 8px;
+    text-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
+  }
+
+  .overlay p {
+    font-size: 1rem;
+    line-height: 1.45;
+    color: #dbeafe;
+    max-width: 400px;
+    margin-bottom: 16px;
+  }
+
+  .best-pill {
+    background: rgba(255, 213, 79, 0.16);
+    border: 2px solid #ffd54f;
+    color: #ffd54f;
+    padding: 8px 18px;
+    border-radius: 999px;
+    font-weight: bold;
+    font-size: 1rem;
+    margin-bottom: 16px;
+  }
+
+  .legend {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+    font-size: 0.85rem;
+    background: rgba(255, 255, 255, 0.08);
+    padding: 10px 14px;
+    border-radius: 14px;
+  }
+
+  .diff-group {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .diff-btn {
+    background: rgba(255, 255, 255, 0.12);
+    border: 2px solid rgba(255, 255, 255, 0.35);
+    color: #fff;
+    padding: 10px 16px;
+    border-radius: 14px;
+    font-weight: bold;
+    font-size: 0.95rem;
+    cursor: pointer;
+    transition: transform 0.15s, background 0.15s, border-color 0.15s;
+  }
+
+  .diff-btn.active {
+    background: #ffb300;
+    color: #1b263b;
+    border-color: #fff8e1;
+    transform: scale(1.05);
+  }
+
+  .action-btn {
+    background: linear-gradient(180deg, #43a047 0%, #2e7d32 100%);
+    color: #fff;
+    border: 3px solid #a5d6a7;
+    border-radius: 18px;
+    padding: 14px 34px;
+    font-size: 1.25rem;
+    font-weight: bold;
+    cursor: pointer;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+    margin-bottom: 12px;
+  }
+
+  .action-btn:active {
+    transform: scale(0.96);
+  }
+
+  .secondary-btn {
+    display: inline-block;
+    text-decoration: none;
+    color: #fff;
+    background: rgba(255, 255, 255, 0.15);
+    border: 2px solid rgba(255, 255, 255, 0.35);
+    border-radius: 14px;
+    padding: 10px 22px;
+    font-weight: bold;
+    font-size: 0.95rem;
+  }
+
+  .stars-display {
+    font-size: 2.2rem;
+    margin: 6px 0;
+    letter-spacing: 6px;
+  }
+
+  .new-best-badge {
+    background: linear-gradient(90deg, #ff6f00, #ffd54f, #ff6f00);
+    color: #1b263b;
+    font-weight: 900;
+    padding: 6px 16px;
+    border-radius: 999px;
+    font-size: 0.95rem;
+    margin-bottom: 8px;
+    animation: pulseBadge 0.8s infinite alternate;
+  }
+
+  @keyframes pulseBadge {
+    from { transform: scale(0.97); }
+    to { transform: scale(1.05); }
+  }
+</style>
+</head>
+<body>
+
+<div id="gameWrapper">
+  <div class="hud">
+    <a class="hub-link" href="../">⬅ Hub</a>
+    <div class="hud-pill">⭐ <span id="scoreVal">0</span></div>
+    <div class="hud-pill">🏰 Stg <span id="stageVal">1</span></div>
+    <div class="hud-pill" id="shotsVal">⚪⚪⚪</div>
+    <button class="music-btn" id="musicToggleBtn" title="Toggle Music" aria-label="Toggle Music">🎵</button>
+  </div>
+
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Start Screen -->
+  <div class="overlay" id="startOverlay">
+    <h1>🎯 Elf Target Toss</h1>
+    <p>Pull back the snowball slingshot and release to tip over tall present towers! Knock towers into other towers for huge domino chain reactions—clear each stage in as few shots as possible!</p>
+    <div class="best-pill" id="startBestText">🏆 Best Score (EASY): 0</div>
+    <div class="legend">
+      <span>🎁 Tipped Block: +5</span>
+      <span>💥 Chain Reaction: +10x</span>
+      <span>⚪ Spare Shot Bonus: +20</span>
+    </div>
+    <div class="diff-group">
+      <button class="diff-btn active" data-diff="easy">Easy (+1 Shot)</button>
+      <button class="diff-btn" data-diff="medium">Medium</button>
+      <button class="diff-btn" data-diff="hard">Hard (Tall + Wind)</button>
+    </div>
+    <button class="action-btn" id="startBtn">Start Tossing</button>
+    <a class="secondary-btn" href="../">⬅ Back to Trophy Hub</a>
+  </div>
+
+  <!-- Game Over Screen -->
+  <div class="overlay hidden" id="endOverlay">
+    <h1 id="endTitle">Out of Snowballs!</h1>
+    <div class="new-best-badge hidden" id="newBestBadge">🎉 NEW PERSONAL BEST! 🎉</div>
+    <div class="stars-display" id="starsDisplay">⭐⭐⭐</div>
+    <p id="endStats">Score: 0 • Stage: 1 • Best: 0</p>
+    <div class="diff-group">
+      <button class="diff-btn active" data-diff="easy">Easy (+1 Shot)</button>
+      <button class="diff-btn" data-diff="medium">Medium</button>
+      <button class="diff-btn" data-diff="hard">Hard (Tall + Wind)</button>
+    </div>
+    <button class="action-btn" id="restartBtn">Play Again</button>
+    <a class="secondary-btn" href="../">⬅ Back to Trophy Hub</a>
+  </div>
+</div>
+
+<script>
+const GAME_ID = "target-toss";
+const TROPHY_KEY = "target";
+const BEST_STORAGE_KEY = "targetTossBestScores";
+const MUSIC_MUTE_KEY = "elfGamesMusicMuted";
+
+if (typeof ElfProgress !== "undefined") {
+  ElfProgress.init(GAME_ID, TROPHY_KEY);
+}
+
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+const wrapper = document.getElementById("gameWrapper");
+
+const scoreEl = document.getElementById("scoreVal");
+const stageEl = document.getElementById("stageVal");
+const shotsEl = document.getElementById("shotsVal");
+const musicToggleBtn = document.getElementById("musicToggleBtn");
+const startBestText = document.getElementById("startBestText");
+const startOverlay = document.getElementById("startOverlay");
+const endOverlay = document.getElementById("endOverlay");
+const endTitle = document.getElementById("endTitle");
+const newBestBadge = document.getElementById("newBestBadge");
+const starsDisplay = document.getElementById("starsDisplay");
+const endStats = document.getElementById("endStats");
+
+// Web Audio SFX + Chiptune Jingle Bells Loop
+let audioCtx = null;
+let noiseBuffer = null;
+let musicMuted = localStorage.getItem(MUSIC_MUTE_KEY) === "true";
+let musicTimer = null;
+let musicStep = 0;
+
+function updateMusicBtn() {
+  musicToggleBtn.textContent = musicMuted ? "🔇" : "🎵";
+  musicToggleBtn.style.opacity = musicMuted ? "0.65" : "1";
+}
+updateMusicBtn();
+
+function initAudio() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const bufferSize = Math.floor(audioCtx.sampleRate * 0.08);
+    noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+    const output = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      output[i] = Math.random() * 2 - 1;
+    }
+  }
+  if (audioCtx.state === "suspended") {
+    audioCtx.resume();
+  }
+}
+
+function playTone(freq, type, duration, gainVal = 0.14, slideTo = null) {
+  if (!audioCtx) return;
+  const now = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, now);
+  if (slideTo) {
+    osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+  }
+  gain.gain.setValueAtTime(gainVal, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start(now);
+  osc.stop(now + duration);
+}
+
+const NOTE_FREQ = {
+  C3: 130.81, D3: 146.83, E3: 164.81, F3: 174.61, G3: 196.00, A3: 220.00,
+  C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.00, A4: 440.00, B4: 493.88, C5: 523.25
+};
+
+const MELODY_SEQ = [
+  "E4", null, "E4", null, "E4", null, null, null,
+  "E4", null, "E4", null, "E4", null, null, null,
+  "E4", null, "G4", null, "C4", null, "D4", null,
+  "E4", null, null, null, null, null, null, null,
+  "F4", null, "F4", null, "F4", null, "F4", null,
+  "F4", null, "E4", null, "E4", null, "E4", "E4",
+  "E4", null, "D4", null, "D4", null, "E4", null,
+  "D4", null, null, null, "G4", null, null, null,
+  "E4", null, "E4", null, "E4", null, null, null,
+  "E4", null, "E4", null, "E4", null, null, null,
+  "E4", null, "G4", null, "C4", null, "D4", null,
+  "E4", null, null, null, null, null, null, null,
+  "F4", null, "F4", null, "F4", null, "F4", null,
+  "F4", null, "E4", null, "E4", null, "E4", "E4",
+  "G4", null, "G4", null, "F4", null, "D4", null,
+  "C4", null, null, null, null, null, null, null
+];
+
+const BASS_SEQ = [
+  "C3", null, null, null, "G3", null, null, null,
+  "C3", null, null, null, "G3", null, null, null,
+  "C3", null, null, null, "G3", null, null, null,
+  "C3", null, "G3", null, "C3", null, null, null,
+  "F3", null, null, null, "C3", null, null, null,
+  "C3", null, null, null, "G3", null, null, null,
+  "D3", null, null, null, "G3", null, null, null,
+  "G3", null, "F3", null, "E3", null, "D3", null,
+  "C3", null, null, null, "G3", null, null, null,
+  "C3", null, null, null, "G3", null, null, null,
+  "C3", null, null, null, "G3", null, null, null,
+  "C3", null, "G3", null, "C3", null, null, null,
+  "F3", null, null, null, "C3", null, null, null,
+  "C3", null, null, null, "G3", null, null, null,
+  "G3", null, null, null, "G3", null, null, null,
+  "C3", null, "G3", null, "C3", null, null, null
+];
+
+function playMusicStep() {
+  if (musicMuted || gameState !== "playing" || !audioCtx) return;
+  const now = audioCtx.currentTime;
+  const idx = musicStep % MELODY_SEQ.length;
+
+  const melNote = MELODY_SEQ[idx];
+  if (melNote && NOTE_FREQ[melNote]) {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = "square";
+    osc.frequency.setValueAtTime(NOTE_FREQ[melNote], now);
+    gain.gain.setValueAtTime(0.032, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.15);
+  }
+
+  const bassNote = BASS_SEQ[idx];
+  if (bassNote && NOTE_FREQ[bassNote]) {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(NOTE_FREQ[bassNote], now);
+    gain.gain.setValueAtTime(0.05, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.23);
+  }
+
+  if (idx % 2 === 0 && noiseBuffer) {
+    const src = audioCtx.createBufferSource();
+    src.buffer = noiseBuffer;
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = "highpass";
+    filter.frequency.setValueAtTime(6800, now);
+    const gain = audioCtx.createGain();
+    gain.gain.setValueAtTime(idx % 4 === 0 ? 0.024 : 0.012, now);
+    gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.055);
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(audioCtx.destination);
+    src.start(now);
+    src.stop(now + 0.06);
+  }
+
+  musicStep++;
+}
+
+function startMusic() {
+  stopMusic();
+  if (musicMuted) return;
+  initAudio();
+  musicStep = 0;
+  playMusicStep();
+  musicTimer = setInterval(playMusicStep, 140);
+}
+
+function stopMusic() {
+  if (musicTimer) {
+    clearInterval(musicTimer);
+    musicTimer = null;
+  }
+}
+
+musicToggleBtn.addEventListener("click", (e) => {
+  e.stopPropagation();
+  musicMuted = !musicMuted;
+  localStorage.setItem(MUSIC_MUTE_KEY, String(musicMuted));
+  updateMusicBtn();
+  if (musicMuted) {
+    stopMusic();
+  } else if (gameState === "playing") {
+    startMusic();
+  }
+});
+
+function sfxLaunch() {
+  playTone(260, "sine", 0.16, 0.14, 620);
+}
+
+function sfxBlockTip(chainCount) {
+  const base = 360 + Math.min(440, chainCount * 55);
+  playTone(base, "triangle", 0.14, 0.16, base * 1.3);
+}
+
+function sfxCollision() {
+  playTone(175, "sine", 0.09, 0.13, 95);
+}
+
+function sfxStageClear() {
+  playTone(523.25, "triangle", 0.14, 0.16, 659.25);
+  setTimeout(() => playTone(659.25, "triangle", 0.16, 0.16, 783.99), 110);
+  setTimeout(() => playTone(783.99, "sine", 0.28, 0.18, 1046.5), 220);
+}
+
+const DIFFICULTIES = {
+  easy:   { extraShots: 1, spareBonus: 15, massMult: 0.85, windMax: 0 },
+  medium: { extraShots: 0, spareBonus: 20, massMult: 1.0,  windMax: 0 },
+  hard:   { extraShots: 0, spareBonus: 25, massMult: 1.18, windMax: 120 }
+};
+
+const GIFT_PALETTES = [
+  { body: "#e53935", ribbon: "#ffd54f" },
+  { body: "#2e7d32", ribbon: "#ff5252" },
+  { body: "#1e88e5", ribbon: "#ffffff" },
+  { body: "#8e24aa", ribbon: "#ffd54f" },
+  { body: "#fb8c00", ribbon: "#ffffff" }
+];
+
+let currentDiff = "easy";
+let gameState = "start";
+let score = 0;
+let stage = 1;
+let shotsLeft = 3;
+let chainCounter = 0;
+let lastTime = 0;
+let shakeTimer = 0;
+let stageClearTimer = 0;
+let settleCheckTimer = 0;
+let windAccel = 0;
+
+let platforms = [];
+let blocks = [];
+let snowballs = [];
+let particles = [];
+let popups = [];
+let snowflakes = [];
+
+// Slingshot state
+let isDragging = false;
+let dragPoint = { x: 0, y: 0 };
+
+function getBestScores() {
+  try {
+    return JSON.parse(localStorage.getItem(BEST_STORAGE_KEY)) || { easy: 0, medium: 0, hard: 0 };
+  } catch (e) {
+    return { easy: 0, medium: 0, hard: 0 };
+  }
+}
+
+function saveBestScore(diff, newScore) {
+  const bests = getBestScores();
+  const prev = bests[diff] || 0;
+  if (newScore > prev) {
+    bests[diff] = newScore;
+    localStorage.setItem(BEST_STORAGE_KEY, JSON.stringify(bests));
+    return { best: newScore, isNew: true };
+  }
+  return { best: prev, isNew: false };
+}
+
+function refreshBestLabels() {
+  const bests = getBestScores();
+  const bestForDiff = bests[currentDiff] || 0;
+  startBestText.textContent = `🏆 Best Score (${currentDiff.toUpperCase()}): ${bestForDiff}`;
+  if (gameState === "gameover") {
+    endStats.textContent = `Score: ${score}  •  Stage Reached: ${stage}  •  Best (${currentDiff.toUpperCase()}): ${bestForDiff}`;
+  }
+}
+
+function setDifficulty(diff) {
+  currentDiff = diff;
+  document.querySelectorAll(".diff-btn").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.diff === diff);
+  });
+  refreshBestLabels();
+}
+
+function initBackdrop() {
+  const width = wrapper.clientWidth || 400;
+  const height = wrapper.clientHeight || 720;
+  snowflakes = Array.from({ length: 34 }, () => ({
+    x: Math.random() * width,
+    y: Math.random() * height,
+    r: 1.5 + Math.random() * 2.5,
+    speed: 25 + Math.random() * 45,
+    drift: Math.random() * Math.PI * 2
+  }));
+}
+
+function resizeCanvas() {
+  const rect = wrapper.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  initBackdrop();
+}
+window.addEventListener("resize", resizeCanvas);
+resizeCanvas();
+
+document.querySelectorAll(".diff-btn").forEach(btn => {
+  btn.addEventListener("click", () => setDifficulty(btn.dataset.diff));
+});
+refreshBestLabels();
+
+function getSlingOrigin() {
+  const width = wrapper.clientWidth || 400;
+  const height = wrapper.clientHeight || 720;
+  return { x: Math.max(78, width * 0.18), y: height - 155 };
+}
+
+function updateHud() {
+  scoreEl.textContent = score;
+  stageEl.textContent = stage;
+  shotsEl.textContent = shotsLeft > 0 ? "⚪".repeat(shotsLeft) : "0";
+}
+
+function addPopup(x, y, text, color) {
+  popups.push({ x, y, text, color, life: 1.0, maxLife: 1.0 });
+}
+
+function burstParticles(x, y, color, count = 14) {
+  for (let i = 0; i < count; i++) {
+    const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+    const speed = 70 + Math.random() * 185;
+    particles.push({
+      x,
+      y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 45,
+      radius: 3.5 + Math.random() * 4,
+      color,
+      life: 0.45 + Math.random() * 0.25,
+      maxLife: 0.7
+    });
+  }
+}
+
+// Create a tall gift block that physically tips and topples into neighbors!
+function createTowerBlock(x, bottomY, w, h, kind = "gift", paletteIdx = 0) {
+  const pal = GIFT_PALETTES[paletteIdx % GIFT_PALETTES.length];
+  return {
+    x,
+    y: bottomY - h / 2,
+    w,
+    h,
+    vx: 0,
+    vy: 0,
+    angle: 0,
+    angVel: 0,
+    kind, // "gift" | "pillar" | "star"
+    palette: pal,
+    tipped: false,
+    settled: false,
+    scoreAwarded: false
+  };
+}
+
+function buildStage(stageNum) {
+  const width = wrapper.clientWidth || 400;
+  const height = wrapper.clientHeight || 720;
+  const cfg = DIFFICULTIES[currentDiff];
+
+  platforms = [];
+  blocks = [];
+  snowballs = [];
+  chainCounter = 0;
+  stageClearTimer = 0;
+  settleCheckTimer = 0;
+  isDragging = false;
+
+  windAccel = cfg.windMax > 0
+    ? (Math.random() < 0.5 ? -1 : 1) * (45 + Math.random() * (cfg.windMax - 45))
+    : 0;
+
+  const groundY = height - 68;
+  platforms.push({ x: 0, y: groundY, w: width, h: 68, isGround: true });
+
+  const pattern = (stageNum - 1) % 4;
+  const startX = Math.max(165, width * 0.42);
+  const availW = width - startX - 24;
+
+  if (pattern === 0) {
+    // Pattern 0: Classic 3-Tower Domino Line! Knocking the front tall tower tips it into the middle, which tips into the back!
+    shotsLeft = 2 + cfg.extraShots;
+    const cols = 3;
+    const spacing = Math.min(72, availW / cols);
+    for (let c = 0; c < cols; c++) {
+      const tx = startX + c * spacing + 22;
+      // Tall slender bottom pillar + stacked gift boxes + golden star on last tower
+      blocks.push(createTowerBlock(tx, groundY, 24, 78, "pillar", c));
+      blocks.push(createTowerBlock(tx, groundY - 78, 34, 34, "gift", c + 1));
+      blocks.push(createTowerBlock(tx, groundY - 112, 28, 28, "gift", c + 2));
+      if (c === cols - 1) {
+        blocks.push(createTowerBlock(tx, groundY - 140, 26, 26, "star", 0));
+      }
+    }
+  } else if (pattern === 1) {
+    // Pattern 1: Split-Level Workshop Shelf + Ground Domino Pair
+    shotsLeft = 3 + cfg.extraShots;
+    const shelfY = groundY - 155;
+    const shelfW = Math.min(185, availW * 0.85);
+    const shelfX = width - shelfW - 22;
+    platforms.push({ x: shelfX, y: shelfY, w: shelfW, h: 14, isGround: false });
+
+    // Top shelf domino pair
+    blocks.push(createTowerBlock(shelfX + 36, shelfY, 22, 72, "pillar", 0));
+    blocks.push(createTowerBlock(shelfX + 36, shelfY - 72, 30, 30, "gift", 2));
+    blocks.push(createTowerBlock(shelfX + shelfW - 42, shelfY, 24, 76, "pillar", 1));
+    blocks.push(createTowerBlock(shelfX + shelfW - 42, shelfY - 76, 26, 26, "star", 0));
+
+    // Ground domino pair below
+    blocks.push(createTowerBlock(startX + 24, groundY, 24, 76, "pillar", 3));
+    blocks.push(createTowerBlock(startX + 24, groundY - 76, 32, 32, "gift", 4));
+    blocks.push(createTowerBlock(startX + 92, groundY, 24, 82, "pillar", 1));
+    blocks.push(createTowerBlock(startX + 92, groundY - 82, 32, 32, "gift", 0));
+  } else if (pattern === 2) {
+    // Pattern 2: 4-Tower Tight Domino Cascade! One well-aimed shot can topple all 4!
+    shotsLeft = 2 + cfg.extraShots;
+    const cols = 4;
+    const spacing = Math.min(58, availW / cols);
+    for (let c = 0; c < cols; c++) {
+      const tx = startX + c * spacing + 16;
+      const h = 74 + c * 8;
+      blocks.push(createTowerBlock(tx, groundY, 20, h, "pillar", c));
+      blocks.push(createTowerBlock(tx, groundY - h, 30, 30, "gift", c + 2));
+      if (c === 1 || c === 3) {
+        blocks.push(createTowerBlock(tx, groundY - h - 30, 24, 24, "star", 0));
+      }
+    }
+  } else {
+    // Pattern 3: Twin Bunk Towers (Upper & Lower Shelves)
+    shotsLeft = 3 + cfg.extraShots;
+    const midY = groundY - 135;
+    const shelfW = Math.min(195, availW * 0.9);
+    const shelfX = width - shelfW - 20;
+    platforms.push({ x: shelfX, y: midY, w: shelfW, h: 14, isGround: false });
+
+    // Lower 2 towers
+    blocks.push(createTowerBlock(shelfX + 35, groundY, 22, 68, "pillar", 2));
+    blocks.push(createTowerBlock(shelfX + 35, groundY - 68, 30, 28, "gift", 0));
+    blocks.push(createTowerBlock(shelfX + 105, groundY, 22, 72, "pillar", 4));
+    blocks.push(createTowerBlock(shelfX + 105, groundY - 72, 26, 26, "star", 0));
+
+    // Upper 3-domino chain
+    for (let i = 0; i < 3; i++) {
+      const ux = shelfX + 28 + i * 54;
+      blocks.push(createTowerBlock(ux, midY, 20, 68, "pillar", i + 1));
+      blocks.push(createTowerBlock(ux, midY - 68, 28, 28, "gift", i));
+    }
+  }
+
+  updateHud();
+}
+
+function startGame() {
+  initAudio();
+  score = 0;
+  stage = 1;
+  shakeTimer = 0;
+  particles = [];
+  popups = [];
+
+  buildStage(stage);
+  startOverlay.classList.add("hidden");
+  endOverlay.classList.add("hidden");
+  gameState = "playing";
+  startMusic();
+  lastTime = performance.now();
+  requestAnimationFrame(gameLoop);
+}
+
+function endGame() {
+  gameState = "gameover";
+  isDragging = false;
+  stopMusic();
+  const { best, isNew } = saveBestScore(currentDiff, score);
+  refreshBestLabels();
+
+  const starsEarned = typeof ElfProgress !== "undefined"
+    ? ElfProgress.awardStars(GAME_ID, score, [60, 140, 240])
+    : (score >= 240 ? 3 : score >= 140 ? 2 : 1);
+
+  endTitle.textContent = "Out of Snowballs!";
+  newBestBadge.classList.toggle("hidden", !isNew || score === 0);
+  starsDisplay.textContent = "⭐".repeat(starsEarned) + "☆".repeat(3 - starsEarned);
+  endStats.textContent = `Score: ${score}  •  Stage Reached: ${stage}  •  Best (${currentDiff.toUpperCase()}): ${best}`;
+  endOverlay.classList.remove("hidden");
+}
+
+function getLaunchVelocity(origin, pullPos) {
+  const dx = origin.x - pullPos.x;
+  const dy = origin.y - pullPos.y;
+  const maxPull = 125;
+  const dist = Math.min(maxPull, Math.hypot(dx, dy));
+  const angle = Math.atan2(dy, dx);
+  const speed = (dist / maxPull) * 960;
+  return {
+    vx: Math.cos(angle) * speed,
+    vy: Math.sin(angle) * speed,
+    powerRatio: dist / maxPull
+  };
+}
+
+function getCanvasCoords(e) {
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: e.clientX - rect.left,
+    y: e.clientY - rect.top
+  };
+}
+
+canvas.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  if (gameState !== "playing" || shotsLeft <= 0 || stageClearTimer > 0) return;
+  initAudio();
+  const pos = getCanvasCoords(e);
+  const origin = getSlingOrigin();
+  // Allow grabbing anywhere near the slingshot or dragging directly
+  if (Math.hypot(pos.x - origin.x, pos.y - origin.y) <= 130) {
+    isDragging = true;
+    dragPoint = pos;
+  }
+});
+
+canvas.addEventListener("pointermove", (e) => {
+  if (!isDragging || gameState !== "playing") return;
+  dragPoint = getCanvasCoords(e);
+});
+
+canvas.addEventListener("pointerup", () => {
+  if (!isDragging || gameState !== "playing") return;
+  isDragging = false;
+  const origin = getSlingOrigin();
+  const { vx, vy, powerRatio } = getLaunchVelocity(origin, dragPoint);
+
+  if (powerRatio >= 0.14 && shotsLeft > 0) {
+    shotsLeft--;
+    chainCounter = 0;
+    settleCheckTimer = 1.6;
+    updateHud();
+
+    snowballs.push({
+      x: origin.x,
+      y: origin.y,
+      vx,
+      vy,
+      r: 14,
+      trail: [],
+      life: 4.5
+    });
+    sfxLaunch();
+  }
+});
+
+canvas.addEventListener("pointercancel", () => {
+  isDragging = false;
+});
+
+document.getElementById("startBtn").addEventListener("click", startGame);
+document.getElementById("restartBtn").addEventListener("click", startGame);
+
+function awardBlockTipped(b) {
+  if (b.scoreAwarded) return;
+  b.scoreAwarded = true;
+  b.tipped = true;
+  chainCounter++;
+
+  const isStar = b.kind === "star";
+  const basePts = isStar ? 10 : 5;
+  const chainBonus = chainCounter > 1 ? Math.min(25, (chainCounter - 1) * 3) : 0;
+  const totalPts = basePts + chainBonus;
+  score += totalPts;
+  updateHud();
+
+  sfxBlockTip(chainCounter);
+  burstParticles(b.x, b.y, isStar ? "#ffd54f" : b.palette.body, isStar ? 20 : 12);
+
+  const label = isStar
+    ? `⭐ STAR! +${totalPts}`
+    : chainCounter > 1
+      ? `💥 CHAIN x${chainCounter}! +${totalPts}`
+      : `+${totalPts}`;
+  addPopup(b.x, b.y - 14, label, isStar ? "#ffd54f" : "#69f0ae");
+}
+
+function getBlockAABB(b) {
+  // Effective bounding box accounting for rotation so tipped blocks push neighbors sideways!
+  const cos = Math.abs(Math.cos(b.angle));
+  const sin = Math.abs(Math.sin(b.angle));
+  const effW = b.w * cos + b.h * sin;
+  const effH = b.w * sin + b.h * cos;
+  return {
+    left: b.x - effW / 2,
+    right: b.x + effW / 2,
+    top: b.y - effH / 2,
+    bottom: b.y + effH / 2,
+    effW,
+    effH
+  };
+}
+
+function update(dt) {
+  const width = wrapper.clientWidth;
+  const height = wrapper.clientHeight;
+  const cfg = DIFFICULTIES[currentDiff];
+  const gravity = 820;
+
+  if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - dt);
+
+  snowflakes.forEach(f => {
+    f.y += f.speed * dt;
+    f.drift += dt * 2;
+    f.x += (Math.sin(f.drift) * 14 + windAccel * 0.25) * dt;
+    if (f.y > height) {
+      f.y = -5;
+      f.x = Math.random() * width;
+    }
+    if (f.x < 0) f.x += width;
+    if (f.x > width) f.x -= width;
+  });
+
+  // 1. Update flying snowballs
+  for (let i = snowballs.length - 1; i >= 0; i--) {
+    const s = snowballs[i];
+    s.trail.push({ x: s.x, y: s.y });
+    if (s.trail.length > 12) s.trail.shift();
+
+    s.vy += gravity * dt;
+    s.vx += windAccel * dt;
+    s.x += s.vx * dt;
+    s.y += s.vy * dt;
+    s.life -= dt;
+
+    // Bounce off platforms/ground
+    for (const p of platforms) {
+      if (s.x + s.r > p.x && s.x - s.r < p.x + p.w) {
+        if (s.y + s.r >= p.y && s.y - s.r < p.y + p.h && s.vy > 0) {
+          s.y = p.y - s.r;
+          s.vy = -s.vy * 0.45;
+          s.vx *= 0.78;
+          burstParticles(s.x, p.y, "#ffffff", 6);
+        }
+      }
+    }
+
+    // Collide snowball with tower blocks
+    for (const b of blocks) {
+      const box = getBlockAABB(b);
+      const closestX = Math.max(box.left, Math.min(s.x, box.right));
+      const closestY = Math.max(box.top, Math.min(s.y, box.bottom));
+      const dx = s.x - closestX;
+      const dy = s.y - closestY;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist < s.r) {
+        const impactSpeed = Math.hypot(s.vx, s.vy);
+        if (impactSpeed > 65) {
+          const hitHeightRatio = (b.y - s.y) / (box.effH * 0.5 + 1); // higher hit = stronger tipping torque!
+          const torqueSign = s.vx >= 0 ? 1 : -1;
+          b.vx += (s.vx * 0.65) / cfg.massMult;
+          b.vy += (s.vy * 0.28 - 65) / cfg.massMult;
+          b.angVel += torqueSign * (3.6 + Math.max(0, hitHeightRatio) * 4.5) / cfg.massMult;
+
+          // Deflect snowball slightly so it can smash through top blocks
+          s.vx *= 0.62;
+          s.vy *= 0.65;
+          shakeTimer = 0.16;
+          settleCheckTimer = Math.max(settleCheckTimer, 1.4);
+          sfxCollision();
+          burstParticles(closestX, closestY, "#ffffff", 10);
+        }
+      }
+    }
+
+    if (s.life <= 0 || s.x < -60 || s.x > width + 60 || s.y > height + 40) {
+      snowballs.splice(i, 1);
+    }
+  }
+
+  // 2. Update tower blocks & tipping physics
+  for (let i = 0; i < blocks.length; i++) {
+    const b = blocks[i];
+    b.vy += gravity * dt;
+    b.x += b.vx * dt;
+    b.y += b.vy * dt;
+    b.angle += b.angVel * dt;
+
+    // Gravity tipping torque once a block leans past 11 degrees (0.19 rad)
+    const normAngle = Math.atan2(Math.sin(b.angle), Math.cos(b.angle));
+    if (Math.abs(normAngle) > 0.19 && Math.abs(normAngle) < Math.PI * 0.48) {
+      b.angVel += Math.sign(normAngle) * 7.2 * dt;
+      b.vx += Math.sign(normAngle) * 45 * dt;
+    }
+
+    // Platform / Ground support
+    const box = getBlockAABB(b);
+    let onSurface = false;
+    for (const p of platforms) {
+      if (box.right > p.x && box.left < p.x + p.w) {
+        if (box.bottom >= p.y && box.top < p.y + p.h && b.vy >= 0) {
+          const penetration = box.bottom - p.y;
+          if (penetration < 34) {
+            b.y -= penetration;
+            b.vy = 0;
+            b.vx *= Math.pow(0.14, dt);
+            b.angVel *= Math.pow(0.28, dt);
+            onSurface = true;
+          }
+        }
+      }
+    }
+
+    // Damping in air
+    if (!onSurface) {
+      b.vx *= Math.pow(0.85, dt);
+      b.angVel *= Math.pow(0.88, dt);
+    }
+
+    // Check if block has tipped over (> 48 deg) or fallen off shelf/screen!
+    if (!b.tipped) {
+      if (Math.abs(normAngle) > 0.84 || b.y > height - 55 || b.x < 10 || b.x > width - 10) {
+        awardBlockTipped(b);
+        settleCheckTimer = Math.max(settleCheckTimer, 1.35);
+      }
+    }
+  }
+
+  // 3. Block-to-Block Domino Collisions (Tipping towers slam into neighboring towers!)
+  for (let i = 0; i < blocks.length; i++) {
+    for (let j = i + 1; j < blocks.length; j++) {
+      const a = blocks[i];
+      const b = blocks[j];
+      const boxA = getBlockAABB(a);
+      const boxB = getBlockAABB(b);
+
+      const overlapX = Math.min(boxA.right, boxB.right) - Math.max(boxA.left, boxB.left);
+      const overlapY = Math.min(boxA.bottom, boxB.bottom) - Math.max(boxA.top, boxB.top);
+
+      if (overlapX > 0 && overlapY > 0) {
+        if (overlapX < overlapY) {
+          // Horizontal domino push!
+          const dir = a.x < b.x ? -1 : 1;
+          const push = overlapX * 0.5;
+          a.x += dir * push;
+          b.x -= dir * push;
+
+          const relVx = a.vx - b.vx;
+          const tipTransfer = (a.angVel - b.angVel) * 28;
+          const impulse = (relVx + tipTransfer) * 0.52;
+
+          a.vx -= impulse;
+          b.vx += impulse;
+
+          // Transfer tipping rotation to the hit tower!
+          if (Math.abs(impulse) > 18 || Math.abs(a.angVel) > 1.2 || Math.abs(b.angVel) > 1.2) {
+            b.angVel += (-dir) * Math.max(2.4, Math.abs(impulse) * 0.032) / cfg.massMult;
+            a.angVel += (dir) * Math.max(1.5, Math.abs(impulse) * 0.02) / cfg.massMult;
+            settleCheckTimer = Math.max(settleCheckTimer, 1.2);
+          }
+        } else {
+          // Vertical stack support
+          const upper = a.y < b.y ? a : b;
+          const lower = a.y < b.y ? b : a;
+          upper.y -= overlapY;
+          if (upper.vy > 0) upper.vy = 0;
+          upper.vx = upper.vx * 0.7 + lower.vx * 0.3;
+          // If the bottom pillar tips, top gifts inherit its tilt and tumble off!
+          upper.angVel += lower.angVel * 0.65 * dt * 18;
+        }
+      }
+    }
+  }
+
+  // Update particles & score popups
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const pt = particles[i];
+    pt.x += pt.vx * dt;
+    pt.y += pt.vy * dt;
+    pt.vy += 320 * dt;
+    pt.life -= dt;
+    if (pt.life <= 0) particles.splice(i, 1);
+  }
+
+  for (let i = popups.length - 1; i >= 0; i--) {
+    const pop = popups[i];
+    pop.y -= 50 * dt;
+    pop.life -= dt;
+    if (pop.life <= 0) popups.splice(i, 1);
+  }
+
+  // 4. Check Stage Clear or Out of Shots
+  const allTipped = blocks.length > 0 && blocks.every(b => b.tipped);
+  if (allTipped && stageClearTimer === 0) {
+    stageClearTimer = 1.45;
+    sfxStageClear();
+    if (shotsLeft > 0) {
+      const bonus = shotsLeft * cfg.spareBonus;
+      score += bonus;
+      updateHud();
+      addPopup(width * 0.5, height * 0.34, `🎯 STAGE CLEAR! +${bonus} SPARE SHOT BONUS!`, "#ffd54f");
+    } else {
+      addPopup(width * 0.5, height * 0.34, `🎯 STAGE ${stage} CLEARED!`, "#69f0ae");
+    }
+  }
+
+  if (stageClearTimer > 0) {
+    stageClearTimer -= dt;
+    if (stageClearTimer <= 0) {
+      stage++;
+      buildStage(stage);
+    }
+    return;
+  }
+
+  if (shotsLeft === 0 && snowballs.length === 0) {
+    settleCheckTimer -= dt;
+    const anyMoving = blocks.some(b => !b.tipped && (Math.abs(b.vx) > 18 || Math.abs(b.angVel) > 0.6));
+    if (!anyMoving && settleCheckTimer <= 0) {
+      endGame();
+    }
+  }
+}
+
+function drawBlock(b) {
+  ctx.save();
+  ctx.translate(b.x, b.y);
+  ctx.rotate(b.angle);
+
+  if (b.kind === "star") {
+    ctx.fillStyle = b.tipped ? "#ffe082" : "#ffd54f";
+    ctx.strokeStyle = "#ff6f00";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    const outerR = b.w * 0.62;
+    const innerR = b.w * 0.28;
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 === 0 ? outerR : innerR;
+      const a = (Math.PI / 5) * i - Math.PI / 2;
+      if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+      else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  } else {
+    // Wrapped gift box or candy-striped pillar
+    ctx.fillStyle = b.palette.body;
+    ctx.beginPath();
+    ctx.roundRect(-b.w / 2, -b.h / 2, b.w, b.h, 4);
+    ctx.fill();
+
+    // Ribbon stripes
+    ctx.fillStyle = b.palette.ribbon;
+    ctx.fillRect(-3, -b.h / 2, 6, b.h);
+    if (b.kind === "gift") {
+      ctx.fillRect(-b.w / 2, -3, b.w, 6);
+    }
+
+    ctx.strokeStyle = b.tipped ? "rgba(255,255,255,0.65)" : "rgba(0,0,0,0.35)";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(-b.w / 2, -b.h / 2, b.w, b.h);
+  }
+
+  ctx.restore();
+}
+
+function draw() {
+  const width = wrapper.clientWidth;
+  const height = wrapper.clientHeight;
+
+  ctx.save();
+  if (shakeTimer > 0) {
+    const mag = 7 * (shakeTimer / 0.16);
+    ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+  }
+
+  // Starry North Pole Workshop Sky
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
+  skyGrad.addColorStop(0, "#09152b");
+  skyGrad.addColorStop(0.55, "#15325b");
+  skyGrad.addColorStop(1, "#224a80");
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, width, height);
+
+  // Wind indicator on Hard
+  if (windAccel !== 0 && gameState === "playing") {
+    ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
+    ctx.beginPath();
+    ctx.roundRect(width / 2 - 74, 54, 148, 25, 12);
+    ctx.fill();
+    ctx.font = "bold 12px 'Segoe UI', Arial, sans-serif";
+    ctx.fillStyle = "#bae6fd";
+    ctx.textAlign = "center";
+    ctx.fillText(windAccel > 0 ? "💨 WIND: RIGHT ➡" : "⬅ WIND: LEFT 💨", width / 2, 71);
+  }
+
+  // Falling snow
+  ctx.fillStyle = "rgba(255, 255, 255, 0.78)";
+  snowflakes.forEach(f => {
+    ctx.beginPath();
+    ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // Platforms & Ground
+  platforms.forEach(p => {
+    if (p.isGround) {
+      ctx.fillStyle = "#e3f2fd";
+      ctx.fillRect(p.x, p.y, p.w, p.h);
+      ctx.fillStyle = "#90caf9";
+      ctx.fillRect(p.x, p.y, p.w, 8);
+    } else {
+      ctx.fillStyle = "#5d4037";
+      ctx.beginPath();
+      ctx.roundRect(p.x, p.y, p.w, p.h, 5);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(p.x, p.y, p.w, 5);
+    }
+  });
+
+  // Draw tower blocks
+  blocks.forEach(drawBlock);
+
+  // Slingshot Launcher
+  const origin = getSlingOrigin();
+  // Launcher base & Y-fork
+  ctx.fillStyle = "#6d4c41";
+  ctx.fillRect(origin.x - 7, origin.y + 8, 14, height - 68 - (origin.y + 8));
+  ctx.strokeStyle = "#8d6e63";
+  ctx.lineWidth = 8;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(origin.x - 14, origin.y - 12);
+  ctx.lineTo(origin.x, origin.y + 12);
+  ctx.lineTo(origin.x + 14, origin.y - 12);
+  ctx.stroke();
+
+  if (isDragging && gameState === "playing") {
+    const { vx, vy, powerRatio } = getLaunchVelocity(origin, dragPoint);
+    const maxPull = 125;
+    const dx = dragPoint.x - origin.x;
+    const dy = dragPoint.y - origin.y;
+    const dist = Math.min(maxPull, Math.hypot(dx, dy));
+    const ang = Math.atan2(dy, dx);
+    const ballX = origin.x + Math.cos(ang) * dist;
+    const ballY = origin.y + Math.sin(ang) * dist;
+
+    // Slingshot elastic bands
+    ctx.strokeStyle = "#ff5252";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(origin.x - 14, origin.y - 12);
+    ctx.lineTo(ballX, ballY);
+    ctx.lineTo(origin.x + 14, origin.y - 12);
+    ctx.stroke();
+
+    // Trajectory arc dots
+    if (powerRatio >= 0.14) {
+      ctx.fillStyle = "rgba(255, 213, 79, 0.88)";
+      for (let step = 1; step <= 11; step++) {
+        const t = step * 0.055;
+        const px = origin.x + vx * t + 0.5 * windAccel * t * t;
+        const py = origin.y + vy * t + 0.5 * 820 * t * t;
+        ctx.beginPath();
+        ctx.arc(px, py, Math.max(2.5, 6 - step * 0.3), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Snowball in pouch
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(ballX, ballY, 14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#64b5f6";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  } else if (shotsLeft > 0 && gameState === "playing" && stageClearTimer === 0) {
+    // Ready snowball sitting in launcher
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(origin.x, origin.y, 14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#64b5f6";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    if (stage === 1 && shotsLeft >= 2 && snowballs.length === 0) {
+      ctx.font = "bold 13px 'Segoe UI', Arial, sans-serif";
+      ctx.fillStyle = "#ffd54f";
+      ctx.textAlign = "center";
+      ctx.fillText("⬅ Pull back & release!", origin.x + 25, origin.y - 32);
+    }
+  }
+
+  // Active flying snowballs
+  snowballs.forEach(s => {
+    s.trail.forEach((pt, idx) => {
+      ctx.globalAlpha = ((idx + 1) / (s.trail.length + 1)) * 0.45;
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, s.r * 0.72, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#64b5f6";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  });
+
+  // Particles
+  particles.forEach(pt => {
+    ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+    ctx.fillStyle = pt.color;
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y, pt.radius, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+
+  // Score popups
+  popups.forEach(pop => {
+    ctx.globalAlpha = Math.max(0, pop.life / pop.maxLife);
+    ctx.font = "bold 16px 'Segoe UI', Arial, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillStyle = pop.color;
+    ctx.strokeStyle = "rgba(0, 0, 0, 0.8)";
+    ctx.lineWidth = 4;
+    ctx.strokeText(pop.text, pop.x, pop.y);
+    ctx.fillText(pop.text, pop.x, pop.y);
+  });
+  ctx.globalAlpha = 1;
+
+  ctx.restore();
+}
+
+function gameLoop(timestamp) {
+  if (gameState !== "playing") return;
+  const dt = Math.min((timestamp - lastTime) / 1000, 0.05);
+  lastTime = timestamp;
+
+  update(dt);
+  if (gameState === "playing") {
+    draw();
+    requestAnimationFrame(gameLoop);
+  }
+}
+
+draw();
+</script>
+</body>
+</html>
