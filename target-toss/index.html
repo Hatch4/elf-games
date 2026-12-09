@@ -261,7 +261,7 @@
     <a class="hub-link" href="../">⬅ Hub</a>
     <div class="hud-pill">⭐ <span id="scoreVal">0</span></div>
     <div class="hud-pill">🏔️ Rd <span id="roundVal">1</span></div>
-    <div class="hud-pill" id="shotsVal">⚪⚪⚪</div>
+    <div class="hud-pill" id="shotsVal">⚪x6</div>
     <button class="scout-btn" id="scoutBtn" title="Pan to Target">🔭 Target</button>
     <button class="music-btn" id="musicToggleBtn" title="Toggle Music" aria-label="Toggle Music">🎵</button>
   </div>
@@ -271,18 +271,18 @@
   <!-- Start Screen -->
   <div class="overlay" id="startOverlay">
     <h1>🎯 Elf Target Toss</h1>
-    <p>Swipe across the valley to scout distant targets, watch the updrafts and downdrafts, and pull back from your elf to hurl trick-shot snowballs over ice pillars and off candy bounce pads!</p>
+    <p>Swipe across the valley to scout distant targets, bank trick shots off candy bounce pads, and shoot floating power-up orbs for Explosive Rounds that blast targets down on close hits!</p>
     <div class="best-pill" id="startBestText">🏆 Best Score (EASY): 0</div>
     <div class="legend">
-      <span>🎯 Topple: +15</span>
-      <span>💥 Bullseye: +25</span>
-      <span>🍬 Bounce Trick: +10</span>
-      <span>💨 Up/Down Wind</span>
+      <span>💥 Explosive Blast</span>
+      <span>⚡ Triple Split</span>
+      <span>⚪ +2 Extra Shots</span>
+      <span>🍬 Candy Bounce: +10</span>
     </div>
     <div class="diff-group">
-      <button class="diff-btn active" data-diff="easy">Easy (4 ⚪)</button>
-      <button class="diff-btn" data-diff="medium">Medium (3 ⚪)</button>
-      <button class="diff-btn" data-diff="hard">Hard (Strong Wind)</button>
+      <button class="diff-btn active" data-diff="easy">Easy (6 ⚪)</button>
+      <button class="diff-btn" data-diff="medium">Medium (4 ⚪)</button>
+      <button class="diff-btn" data-diff="hard">Hard (4 ⚪ + Obstacles)</button>
     </div>
     <button class="action-btn" id="startBtn">Start Tossing</button>
     <a class="secondary-btn" href="../">⬅ Back to Trophy Hub</a>
@@ -295,9 +295,9 @@
     <div class="stars-display" id="starsDisplay">⭐⭐⭐</div>
     <p id="endStats">Score: 0 • Round: 1 • Best: 0</p>
     <div class="diff-group">
-      <button class="diff-btn active" data-diff="easy">Easy (4 ⚪)</button>
-      <button class="diff-btn" data-diff="medium">Medium (3 ⚪)</button>
-      <button class="diff-btn" data-diff="hard">Hard (Strong Wind)</button>
+      <button class="diff-btn active" data-diff="easy">Easy (6 ⚪)</button>
+      <button class="diff-btn" data-diff="medium">Medium (4 ⚪)</button>
+      <button class="diff-btn" data-diff="hard">Hard (4 ⚪ + Obstacles)</button>
     </div>
     <button class="action-btn" id="restartBtn">Play Again</button>
     <a class="secondary-btn" href="../">⬅ Back to Trophy Hub</a>
@@ -508,6 +508,16 @@ function sfxBounce() {
   playTone(392, "sine", 0.16, 0.18, 784);
 }
 
+function sfxPowerup() {
+  playTone(587.33, "sine", 0.11, 0.16, 880);
+  setTimeout(() => playTone(880, "triangle", 0.18, 0.16, 1174.66), 75);
+}
+
+function sfxExplosion() {
+  playTone(135, "sawtooth", 0.36, 0.22, 42);
+  setTimeout(() => playTone(220, "triangle", 0.24, 0.18, 65), 40);
+}
+
 function sfxHitTarget(isCrit) {
   playTone(isCrit ? 587.33 : 440, "triangle", 0.14, 0.16, isCrit ? 880 : 660);
   if (isCrit) {
@@ -526,9 +536,9 @@ function sfxSplash() {
 }
 
 const DIFFICULTIES = {
-  easy:   { shots: 4, spareBonus: 10, targetScale: 1.15, windStrength: 95 },
-  medium: { shots: 3, spareBonus: 15, targetScale: 1.0,  windStrength: 165 },
-  hard:   { shots: 3, spareBonus: 20, targetScale: 0.9,  windStrength: 245 }
+  easy:   { shots: 6, spareBonus: 10, targetScale: 1.15, obstacleScale: 0.85 },
+  medium: { shots: 4, spareBonus: 15, targetScale: 1.0,  obstacleScale: 1.0  },
+  hard:   { shots: 4, spareBonus: 20, targetScale: 0.9,  obstacleScale: 1.15 }
 };
 
 const TARGET_KINDS = ["bullseye", "elf", "reindeer", "tree"];
@@ -537,13 +547,11 @@ let currentDiff = "easy";
 let gameState = "start";
 let score = 0;
 let round = 1;
-let shotsLeft = 4;
+let shotsLeft = 6;
+let activePowerup = null; // null | "explosive" | "triple"
 let lastTime = 0;
 let shakeTimer = 0;
 let roundClearTimer = 0;
-
-// 2-Axis Canyon Wind (vx accel + vy updraft/downdraft accel!)
-let wind = { ax: 0, ay: 0, label: "", arrow: "" };
 
 // Wide Valley World & Camera Panning
 let worldWidth = 1350;
@@ -554,13 +562,15 @@ let isPanningCamera = false;
 let panStartScreenX = 0;
 let panStartCamX = 0;
 
-let leftCliff = { x: 0, w: 120, topY: 500 };
+let leftCliff = { x: 0, w: 126, topY: 500 };
 let rightCliff = { x: 1120, w: 230, topY: 480 };
-let obstacles = [];  // Ice pillars & overhangs
-let bouncePads = []; // Candy-cane trampolines for trick shots
+let obstacles = [];   // Ice pillars, icicle overhangs, cliff walls
+let bouncePads = [];  // Candy-cane trampolines for trick shots
+let powerupOrbs = []; // Shootable floating power-ups
+let blastRings = [];  // Visual shockwave rings for Explosive Rounds
 let targetObj = null;
 let elfAnim = { throwTimer: 0 };
-let snowball = null;
+let snowballs = [];   // Array so Triple Split can launch 3 snowballs at once!
 let lastShotArc = [];
 let particles = [];
 let popups = [];
@@ -636,7 +646,7 @@ refreshBestLabels();
 
 scoutBtn.addEventListener("click", (e) => {
   e.stopPropagation();
-  if (gameState !== "playing" || snowball) return;
+  if (gameState !== "playing" || snowballs.length > 0) return;
   scoutTimer = 2.0;
 });
 
@@ -650,7 +660,11 @@ function getElfHandPos() {
 function updateHud() {
   scoreEl.textContent = score;
   roundEl.textContent = round;
-  shotsEl.textContent = shotsLeft > 0 ? "⚪".repeat(shotsLeft) : "0";
+  let label = shotsLeft <= 4 ? "⚪".repeat(shotsLeft) : `⚪x${shotsLeft}`;
+  if (shotsLeft === 0) label = "0";
+  if (activePowerup === "explosive") label += " 💥";
+  if (activePowerup === "triple") label += " ⚡";
+  shotsEl.textContent = label;
 }
 
 function addPopup(x, y, text, color) {
@@ -674,15 +688,27 @@ function burstParticles(x, y, color, count = 16) {
   }
 }
 
-function pickCanyonWind(strength) {
-  // 4 distinct wind modes that noticeably curve the snowball's arc!
-  const modes = [
-    { ax: 0,              ay: -strength * 1.15, label: "UPDRAFT",   arrow: "⬆" },
-    { ax: 0,              ay:  strength * 1.15, label: "DOWNDRAFT", arrow: "⬇" },
-    { ax: -strength * 0.9, ay: -strength * 0.45, label: "HEADWIND",  arrow: "↖" },
-    { ax:  strength * 0.9, ay:  strength * 0.55, label: "TAILWIND",  arrow: "↘" }
-  ];
-  return modes[Math.floor(Math.random() * modes.length)];
+function triggerExplosiveBlast(bx, by) {
+  const height = wrapper.clientHeight || 720;
+  sfxExplosion();
+  shakeTimer = 0.35;
+  blastRings.push({ x: bx, y: by, r: 10, maxR: 155, life: 0.45, maxLife: 0.45 });
+  burstParticles(bx, by, "#ff5252", 26);
+  burstParticles(bx, by, "#ffd54f", 20);
+
+  if (targetObj && !targetObj.tipped) {
+    const targetCenterY = targetObj.baseY - targetObj.h * 0.58;
+    const blastDist = Math.hypot(bx - targetObj.x, by - targetCenterY);
+    if (blastDist <= 155) {
+      targetObj.tipped = true;
+      targetObj.tiltVel = 5.4;
+      score += 20;
+      updateHud();
+      addPopup(targetObj.x - 10, targetCenterY - 30, "💥 BLAST TOPPLE! +20", "#ffd54f");
+    } else {
+      addPopup(bx, Math.max(85, Math.min(height - 70, by - 16)), "💥 BOOM! (Too Far)", "#ff8a80");
+    }
+  }
 }
 
 function setupRound(roundNum) {
@@ -691,7 +717,7 @@ function setupRound(roundNum) {
   const cfg = DIFFICULTIES[currentDiff];
 
   shotsLeft = cfg.shots;
-  snowball = null;
+  snowballs = [];
   lastShotArc = [];
   roundClearTimer = 0;
   isAiming = false;
@@ -700,84 +726,124 @@ function setupRound(roundNum) {
   dragCurrent = null;
   obstacles = [];
   bouncePads = [];
+  powerupOrbs = [];
+  blastRings = [];
 
-  // Valley grows wider across rounds so you must pan to see the far target!
+  // Valley grows wider across rounds so you pan to scout the distant cliff!
   worldWidth = Math.max(viewW * 2.15, 980 + Math.min(480, (roundNum - 1) * 75));
   initBackdrop();
 
-  // Left cliff (player elf)
   const leftW = 126;
   const leftTopY = height * (0.66 + (Math.random() - 0.5) * 0.06);
   leftCliff = { x: 0, w: leftW, topY: leftTopY };
 
-  // Right cliff far across the valley
-  const rightW = 190;
+  const rightW = 200;
   const rightX = worldWidth - rightW;
   const rightTopY = height * (0.48 + Math.random() * 0.24);
   rightCliff = { x: rightX, w: rightW, topY: rightTopY };
 
-  // Trick-shot obstacle layouts!
   const layout = (roundNum - 1) % 4;
   const midX = (leftCliff.w + rightCliff.x) * 0.5;
+  const obsScale = cfg.obstacleScale;
 
   if (layout === 0) {
-    // Layout 0: High Glacial Ice Spire in mid-valley — lob high over it!
+    // Layout 0: High Glacial Ice Spire in mid-valley + Explosive Round orb high above!
+    const spireTop = height * (0.44 - (obsScale - 1) * 0.14);
     obstacles.push({
       x: midX - 24,
-      y: height * 0.40,
+      y: spireTop,
       w: 48,
-      h: height - height * 0.40,
+      h: height - spireTop,
       kind: "spire"
     });
+    powerupOrbs.push({
+      x: midX,
+      baseY: spireTop - 75,
+      y: spireTop - 75,
+      r: 22,
+      type: "explosive",
+      phase: 0,
+      collected: false
+    });
   } else if (layout === 1) {
-    // Layout 1: Candy-Cane Bounce Pad in canyon floor + Tall Cliff Wall protecting target!
+    // Layout 1: Candy-Cane Bounce Pad + Tall Cliff Wall + Extra Shots orb
+    const wallH = Math.round(125 * obsScale);
     obstacles.push({
       x: rightCliff.x - 18,
-      y: rightCliff.topY - 125,
+      y: rightCliff.topY - wallH,
       w: 28,
-      h: 130,
+      h: wallH + 6,
       kind: "wall"
     });
     bouncePads.push({
       x: midX + 35,
       y: height - 68,
-      w: 94,
+      w: 98,
       h: 18,
-      boostVy: -690,
-      boostVx: 240
+      boostVy: -710,
+      boostVx: 245
+    });
+    powerupOrbs.push({
+      x: midX - 70,
+      baseY: height * 0.34,
+      y: height * 0.34,
+      r: 22,
+      type: "shots",
+      phase: 1.2,
+      collected: false
     });
   } else if (layout === 2) {
-    // Layout 2: Hanging Icicle Arch — thread the needle underneath OR lob way over!
+    // Layout 2: Hanging Icicle Arch (thread the needle underneath OR lob high over!) + Triple Split orb
+    const icicleH = Math.round(height * 0.42 * obsScale);
     obstacles.push({
       x: midX - 30,
       y: 0,
       w: 60,
-      h: height * 0.44,
+      h: icicleH,
       kind: "icicle"
     });
+    powerupOrbs.push({
+      x: midX - 110,
+      baseY: icicleH + 56,
+      y: icicleH + 56,
+      r: 22,
+      type: "triple",
+      phase: 2.1,
+      collected: false
+    });
   } else {
-    // Layout 3: Twin Staggered Ice Pillars + Mid-Air Candy Bounce Pad
+    // Layout 3: Twin Staggered Ice Pillars + Mid-Valley Candy Bounce Pad + Explosive orb
+    const spireTop = height * (0.50 - (obsScale - 1) * 0.12);
     obstacles.push({
       x: leftCliff.w + (rightCliff.x - leftCliff.w) * 0.34,
-      y: height * 0.48,
+      y: spireTop,
       w: 42,
-      h: height - height * 0.48,
+      h: height - spireTop,
       kind: "spire"
     });
     obstacles.push({
       x: leftCliff.w + (rightCliff.x - leftCliff.w) * 0.68,
       y: 0,
       w: 42,
-      h: height * 0.43,
+      h: Math.round(height * 0.41 * obsScale),
       kind: "icicle"
     });
     bouncePads.push({
-      x: midX - 36,
+      x: midX - 24,
       y: height - 74,
-      w: 90,
+      w: 94,
       h: 18,
-      boostVy: -650,
-      boostVx: 270
+      boostVy: -660,
+      boostVx: 275
+    });
+    powerupOrbs.push({
+      x: rightCliff.x - 95,
+      baseY: rightCliff.topY - 95,
+      y: rightCliff.topY - 95,
+      r: 22,
+      type: "explosive",
+      phase: 0.7,
+      collected: false
     });
   }
 
@@ -786,7 +852,7 @@ function setupRound(roundNum) {
   const scale = cfg.targetScale;
   const targetH = Math.round(76 * scale);
   const targetW = Math.round(48 * scale);
-  const targetX = rightCliff.x + 68;
+  const targetX = rightCliff.x + 76;
 
   targetObj = {
     kind,
@@ -800,9 +866,7 @@ function setupRound(roundNum) {
     tipped: false
   };
 
-  wind = pickCanyonWind(cfg.windStrength);
-
-  // Start camera panned to the target so player sees it, then smoothly glide back to the Elf!
+  // Pan from the target ridge back to the Elf at the start of the round
   const maxCamX = Math.max(0, worldWidth - viewW);
   cameraX = maxCamX;
   cameraTargetX = 0;
@@ -815,6 +879,7 @@ function startGame() {
   initAudio();
   score = 0;
   round = 1;
+  activePowerup = null;
   shakeTimer = 0;
   particles = [];
   popups = [];
@@ -837,8 +902,8 @@ function endGame() {
   refreshBestLabels();
 
   const starsEarned = typeof ElfProgress !== "undefined"
-    ? ElfProgress.awardStars(GAME_ID, score, [55, 130, 220])
-    : (score >= 220 ? 3 : score >= 130 ? 2 : 1);
+    ? ElfProgress.awardStars(GAME_ID, score, [60, 140, 240])
+    : (score >= 240 ? 3 : score >= 140 ? 2 : 1);
 
   endTitle.textContent = "Out of Snowballs!";
   newBestBadge.classList.toggle("hidden", !isNew || score === 0);
@@ -861,8 +926,7 @@ function getThrowVector() {
   const angle = Math.max(minAng, Math.min(maxAng, rawAngle));
 
   const powerPct = Math.round((pullDist / maxPull) * 100);
-  // Higher top speed so snowballs can cross the wide 2-screen valley!
-  const speed = 340 + (pullDist / maxPull) * 840;
+  const speed = 340 + (pullDist / maxPull) * 860;
   const deg = Math.round(-angle * (180 / Math.PI));
 
   return {
@@ -883,12 +947,11 @@ function getCanvasCoords(e) {
 
 canvas.addEventListener("pointerdown", (e) => {
   e.preventDefault();
-  if (gameState !== "playing" || snowball !== null || roundClearTimer > 0) return;
+  if (gameState !== "playing" || snowballs.length > 0 || roundClearTimer > 0) return;
   initAudio();
   const pos = getCanvasCoords(e);
   scoutTimer = 0;
 
-  // Convert screen touch to world X to check if grabbing near the Elf or panning the valley
   const worldTouchX = pos.x + cameraX;
   const hand = getElfHandPos();
 
@@ -897,7 +960,6 @@ canvas.addEventListener("pointerdown", (e) => {
     dragStart = pos;
     dragCurrent = pos;
   } else {
-    // Drag anywhere else in the sky/valley to pan the camera and inspect the target!
     isPanningCamera = true;
     panStartScreenX = pos.x;
     panStartCamX = cameraX;
@@ -924,24 +986,45 @@ canvas.addEventListener("pointerup", () => {
     const vec = getThrowVector();
     isAiming = false;
 
-    if (vec && shotsLeft > 0 && !snowball) {
+    if (vec && shotsLeft > 0 && snowballs.length === 0) {
       shotsLeft--;
+      const pwr = activePowerup;
+      activePowerup = null;
       updateHud();
+
       const hand = getElfHandPos();
       elfAnim.throwTimer = 0.35;
       lastShotArc = [];
 
-      snowball = {
-        x: hand.x,
-        y: hand.y,
-        prevX: hand.x,
-        prevY: hand.y,
-        vx: vec.vx,
-        vy: vec.vy,
-        r: 10,
-        bounced: false,
-        trail: []
-      };
+      if (pwr === "triple") {
+        [-75, 0, 75].forEach(offsetVy => {
+          snowballs.push({
+            x: hand.x,
+            y: hand.y,
+            prevX: hand.x,
+            prevY: hand.y,
+            vx: vec.vx,
+            vy: vec.vy + offsetVy,
+            r: 10,
+            explosive: false,
+            bounced: false,
+            trail: []
+          });
+        });
+      } else {
+        snowballs.push({
+          x: hand.x,
+          y: hand.y,
+          prevX: hand.x,
+          prevY: hand.y,
+          vx: vec.vx,
+          vy: vec.vy,
+          r: pwr === "explosive" ? 13 : 10,
+          explosive: pwr === "explosive",
+          bounced: false,
+          trail: []
+        });
+      }
       sfxThrow();
     }
     dragStart = null;
@@ -978,140 +1061,180 @@ function update(dt) {
   if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - dt);
   if (elfAnim.throwTimer > 0) elfAnim.throwTimer = Math.max(0, elfAnim.throwTimer - dt);
 
-  // Camera logic: follow flying snowball -> scout target -> return to Elf
-  if (snowball) {
-    cameraTargetX = Math.max(0, Math.min(maxCamX, snowball.x - viewW * 0.42));
+  // Camera logic: follow lead snowball -> scout target -> return to Elf
+  if (snowballs.length > 0) {
+    const leadBall = snowballs.reduce((a, b) => (b.x > a.x ? b : a), snowballs[0]);
+    cameraTargetX = Math.max(0, Math.min(maxCamX, leadBall.x - viewW * 0.42));
     cameraX += (cameraTargetX - cameraX) * Math.min(1, dt * 8);
   } else if (scoutTimer > 0) {
     scoutTimer -= dt;
     cameraTargetX = maxCamX;
     cameraX += (cameraTargetX - cameraX) * Math.min(1, dt * 5);
   } else if (!isPanningCamera && !isAiming && roundClearTimer === 0) {
-    // Gently glide back to Elf if panned away
     cameraTargetX = 0;
     cameraX += (cameraTargetX - cameraX) * Math.min(1, dt * 3.5);
   }
 
   snowflakes.forEach(f => {
-    f.y += (f.speed + wind.ay * 0.35) * dt;
+    f.y += f.speed * dt;
     f.drift += dt * 2;
-    f.x += (Math.sin(f.drift) * 14 + wind.ax * 0.35) * dt;
+    f.x += Math.sin(f.drift) * 14 * dt;
     if (f.y > height) {
       f.y = -5;
       f.x = Math.random() * worldWidth;
-    } else if (f.y < -10) {
-      f.y = height;
     }
     if (f.x < 0) f.x += worldWidth;
     if (f.x > worldWidth) f.x -= worldWidth;
   });
 
-  // Update active snowball
-  if (snowball) {
-    snowball.prevX = snowball.x;
-    snowball.prevY = snowball.y;
-    snowball.trail.push({ x: snowball.x, y: snowball.y });
-    lastShotArc.push({ x: snowball.x, y: snowball.y });
+  // Float powerup orbs gently
+  powerupOrbs.forEach(orb => {
+    if (!orb.collected) {
+      orb.phase += dt * 3.2;
+      orb.y = orb.baseY + Math.sin(orb.phase) * 7;
+    }
+  });
 
-    // Apply gravity + BOTH horizontal and vertical wind!
-    snowball.vy += (gravity + wind.ay) * dt;
-    snowball.vx += wind.ax * dt;
-    snowball.x += snowball.vx * dt;
-    snowball.y += snowball.vy * dt;
+  // Update active snowballs
+  for (let i = snowballs.length - 1; i >= 0; i--) {
+    const b = snowballs[i];
+    b.prevX = b.x;
+    b.prevY = b.y;
+    b.trail.push({ x: b.x, y: b.y });
+    if (i === 0) lastShotArc.push({ x: b.x, y: b.y });
 
-    // 1. Check Candy-Cane Bounce Pads (Trick-Shot Trampolines!)
-    for (const pad of bouncePads) {
-      if (
-        snowball.x + snowball.r > pad.x &&
-        snowball.x - snowball.r < pad.x + pad.w &&
-        snowball.y + snowball.r >= pad.y &&
-        snowball.y - snowball.r <= pad.y + pad.h &&
-        snowball.vy > 0
-      ) {
-        snowball.y = pad.y - snowball.r;
-        snowball.vy = pad.boostVy;
-        snowball.vx = Math.max(snowball.vx * 0.85, pad.boostVx);
-        snowball.bounced = true;
-        sfxBounce();
-        burstParticles(snowball.x, pad.y, "#ffd54f", 14);
-        addPopup(snowball.x, pad.y - 16, "🍬 CANDY BOUNCE!", "#ffd54f");
+    b.vy += gravity * dt;
+    b.x += b.vx * dt;
+    b.y += b.vy * dt;
+
+    // 1. Check Floating Power-Up Orbs
+    for (const orb of powerupOrbs) {
+      if (orb.collected) continue;
+      const dist = distToSegment(orb.x, orb.y, b.prevX, b.prevY, b.x, b.y);
+      if (dist <= orb.r + b.r) {
+        orb.collected = true;
+        sfxPowerup();
+        burstParticles(orb.x, orb.y, "#ffd54f", 18);
+
+        if (orb.type === "explosive") {
+          activePowerup = "explosive";
+          score += 5;
+          addPopup(orb.x, orb.y - 16, "💥 EXPLOSIVE ROUND READY! (+5)", "#ff8a80");
+        } else if (orb.type === "triple") {
+          activePowerup = "triple";
+          score += 5;
+          addPopup(orb.x, orb.y - 16, "⚡ TRIPLE SPLIT READY! (+5)", "#ffd54f");
+        } else {
+          shotsLeft += 2;
+          score += 5;
+          addPopup(orb.x, orb.y - 16, "⚪ +2 EXTRA SHOTS! (+5)", "#69f0ae");
+        }
+        updateHud();
       }
     }
 
-    // 2. Check Collision against Target on Opposite Cliff
+    // 2. Check Candy-Cane Bounce Pads (Trick-Shot Trampolines!)
+    for (const pad of bouncePads) {
+      if (
+        b.x + b.r > pad.x &&
+        b.x - b.r < pad.x + pad.w &&
+        b.y + b.r >= pad.y &&
+        b.y - b.r <= pad.y + pad.h &&
+        b.vy > 0
+      ) {
+        b.y = pad.y - b.r;
+        b.vy = pad.boostVy;
+        b.vx = Math.max(b.vx * 0.85, pad.boostVx);
+        b.bounced = true;
+        sfxBounce();
+        burstParticles(b.x, pad.y, "#ffd54f", 14);
+        addPopup(b.x, pad.y - 16, "🍬 CANDY BOUNCE!", "#ffd54f");
+      }
+    }
+
+    // 3. Check Collision against Target on Opposite Cliff
+    let removed = false;
     if (targetObj && !targetObj.tipped) {
       const targetCenterY = targetObj.baseY - targetObj.h * 0.58;
-      const hitRadius = targetObj.w * 0.62 + snowball.r;
+      const hitRadius = targetObj.w * 0.62 + b.r;
       const dist = distToSegment(
         targetObj.x,
         targetCenterY,
-        snowball.prevX,
-        snowball.prevY,
-        snowball.x,
-        snowball.y
+        b.prevX,
+        b.prevY,
+        b.x,
+        b.y
       );
 
       if (dist <= hitRadius) {
-        const isBullseye = dist <= targetObj.w * 0.28 || snowball.y <= targetObj.baseY - targetObj.h * 0.65;
-        const trickBonus = snowball.bounced ? 10 : 0;
-        shakeTimer = 0.22;
-        burstParticles(snowball.x, snowball.y, "#ffffff", 18);
-
-        if (isBullseye || targetObj.hp <= 1) {
-          targetObj.tipped = true;
-          targetObj.tiltVel = 4.6;
-          const pts = (isBullseye ? 25 : 15) + trickBonus;
-          score += pts;
-          updateHud();
-          sfxHitTarget(isBullseye);
-          const msg = snowball.bounced
-            ? `🍬 TRICK TOPPLE! +${pts}`
-            : isBullseye
-              ? `💥 BULLSEYE TOPPLE! +${pts}`
-              : `🎯 TARGET TOPPLED! +${pts}`;
-          addPopup(targetObj.x - 10, targetCenterY - 28, msg, isBullseye || snowball.bounced ? "#ffd54f" : "#69f0ae");
+        if (b.explosive) {
+          triggerExplosiveBlast(b.x, b.y);
         } else {
-          targetObj.hp--;
-          targetObj.tiltVel = 1.65;
-          const pts = 5 + trickBonus;
-          score += pts;
-          updateHud();
-          sfxHitTarget(false);
-          addPopup(targetObj.x - 10, targetCenterY - 24, `❄️ WOBBLE! +${pts} (1 More Hit!)`, "#40c4ff");
-        }
+          const isBullseye = dist <= targetObj.w * 0.28 || b.y <= targetObj.baseY - targetObj.h * 0.65;
+          const trickBonus = b.bounced ? 10 : 0;
+          shakeTimer = 0.22;
+          burstParticles(b.x, b.y, "#ffffff", 18);
 
-        snowball = null;
+          if (isBullseye || targetObj.hp <= 1) {
+            targetObj.tipped = true;
+            targetObj.tiltVel = 4.6;
+            const pts = (isBullseye ? 25 : 15) + trickBonus;
+            score += pts;
+            updateHud();
+            sfxHitTarget(isBullseye);
+            const msg = b.bounced
+              ? `🍬 TRICK TOPPLE! +${pts}`
+              : isBullseye
+                ? `💥 BULLSEYE TOPPLE! +${pts}`
+                : `🎯 TARGET TOPPLED! +${pts}`;
+            addPopup(targetObj.x - 10, targetCenterY - 28, msg, isBullseye || b.bounced ? "#ffd54f" : "#69f0ae");
+          } else {
+            targetObj.hp--;
+            targetObj.tiltVel = 1.65;
+            const pts = 5 + trickBonus;
+            score += pts;
+            updateHud();
+            sfxHitTarget(false);
+            addPopup(targetObj.x - 10, targetCenterY - 24, `❄️ WOBBLE! +${pts} (1 More Hit!)`, "#40c4ff");
+          }
+        }
+        snowballs.splice(i, 1);
+        removed = true;
       }
     }
 
-    // 3. Check Ice Obstacles, Cliffs, or Valley River
-    if (snowball) {
-      let crashed = false;
-      for (const obs of obstacles) {
-        if (
-          snowball.x + snowball.r > obs.x &&
-          snowball.x - snowball.r < obs.x + obs.w &&
-          snowball.y + snowball.r > obs.y &&
-          snowball.y - snowball.r < obs.y + obs.h
-        ) {
-          crashed = true;
-          break;
-        }
+    if (removed) continue;
+
+    // 4. Check Ice Obstacles, Cliffs, or Valley River
+    let crashed = false;
+    for (const obs of obstacles) {
+      if (
+        b.x + b.r > obs.x &&
+        b.x - b.r < obs.x + obs.w &&
+        b.y + b.r > obs.y &&
+        b.y - b.r < obs.y + obs.h
+      ) {
+        crashed = true;
+        break;
       }
+    }
 
-      const hitRightCliff = snowball.x + snowball.r >= rightCliff.x && snowball.y + snowball.r >= rightCliff.topY;
-      const outOfBounds = snowball.y > height - 28 || snowball.x > worldWidth + 30 || snowball.x < -30;
+    const hitRightCliff = b.x + b.r >= rightCliff.x && b.y + b.r >= rightCliff.topY;
+    const outOfBounds = b.y > height - 28 || b.x > worldWidth + 30 || b.x < -30;
 
-      if (crashed || hitRightCliff || outOfBounds) {
-        const splashX = Math.max(20, Math.min(worldWidth - 20, snowball.x));
-        const splashY = Math.min(height - 34, snowball.y);
+    if (crashed || hitRightCliff || outOfBounds) {
+      if (b.explosive) {
+        triggerExplosiveBlast(b.x, b.y);
+      } else {
+        const splashX = Math.max(20, Math.min(worldWidth - 20, b.x));
+        const splashY = Math.min(height - 34, b.y);
         burstParticles(splashX, splashY, "#bae6fd", 14);
         sfxSplash();
         if (!targetObj.tipped) {
           addPopup(splashX, Math.max(80, splashY - 14), crashed ? "❄️ BLOCKED!" : "SPLASH!", "#90caf9");
         }
-        snowball = null;
       }
+      snowballs.splice(i, 1);
     }
   }
 
@@ -1131,7 +1254,14 @@ function update(dt) {
     }
   }
 
-  // Particles & Popups
+  // Blast rings, particles & popups
+  for (let i = blastRings.length - 1; i >= 0; i--) {
+    const br = blastRings[i];
+    br.life -= dt;
+    br.r = br.maxR * (1 - br.life / br.maxLife);
+    if (br.life <= 0) blastRings.splice(i, 1);
+  }
+
   for (let i = particles.length - 1; i >= 0; i--) {
     const pt = particles[i];
     pt.x += pt.vx * dt;
@@ -1170,7 +1300,7 @@ function update(dt) {
   }
 
   // Out of snowballs
-  if (shotsLeft === 0 && !snowball && (!targetObj || !targetObj.tipped)) {
+  if (shotsLeft === 0 && snowballs.length === 0 && (!targetObj || !targetObj.tipped)) {
     endGame();
   }
 }
@@ -1356,7 +1486,7 @@ function draw() {
 
   ctx.save();
   if (shakeTimer > 0) {
-    const mag = 6 * (shakeTimer / 0.22);
+    const mag = 7 * (shakeTimer / 0.35);
     ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
   }
 
@@ -1430,6 +1560,38 @@ function draw() {
     ctx.stroke();
   });
 
+  // Floating Power-Up Orbs
+  powerupOrbs.forEach(orb => {
+    if (orb.collected) return;
+    const glow = orb.type === "explosive" ? "#ff5252" : orb.type === "triple" ? "#ffd54f" : "#69f0ae";
+    ctx.save();
+    ctx.translate(orb.x, orb.y);
+
+    ctx.fillStyle = glow;
+    ctx.globalAlpha = 0.26 + Math.sin(orb.phase * 2) * 0.1;
+    ctx.beginPath();
+    ctx.arc(0, 0, orb.r * 1.42, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    ctx.fillStyle = "#0d1b33";
+    ctx.strokeStyle = glow;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, orb.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.font = "bold 14px 'Segoe UI', Arial, sans-serif";
+    ctx.fillStyle = "#ffffff";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const label = orb.type === "explosive" ? "💥" : orb.type === "triple" ? "⚡" : "+2⚪";
+    ctx.fillText(label, 0, 1);
+
+    ctx.restore();
+  });
+
   // Left Cliff (Player Elf Side)
   ctx.fillStyle = "#37474f";
   ctx.beginPath();
@@ -1459,8 +1621,8 @@ function draw() {
   ctx.fill();
 
   // Ghost trajectory from previous shot
-  if (lastShotArc.length > 2 && !snowball && gameState === "playing") {
-    ctx.fillStyle = "rgba(255, 255, 255, 0.24)";
+  if (lastShotArc.length > 2 && snowballs.length === 0 && gameState === "playing") {
+    ctx.fillStyle = "rgba(255, 255, 255, 0.25)";
     for (let i = 0; i < lastShotArc.length; i += 3) {
       ctx.beginPath();
       ctx.arc(lastShotArc[i].x, lastShotArc[i].y, 2.5, 0, Math.PI * 2);
@@ -1477,11 +1639,11 @@ function draw() {
   if (isAiming && gameState === "playing") {
     const vec = getThrowVector();
     if (vec) {
-      ctx.fillStyle = "rgba(255, 213, 79, 0.92)";
+      ctx.fillStyle = activePowerup === "explosive" ? "rgba(255, 82, 82, 0.92)" : "rgba(255, 213, 79, 0.92)";
       for (let step = 1; step <= 13; step++) {
         const t = step * 0.055;
-        const px = hand.x + vec.vx * t + 0.5 * wind.ax * t * t;
-        const py = hand.y + vec.vy * t + 0.5 * (540 + wind.ay) * t * t;
+        const px = hand.x + vec.vx * t;
+        const py = hand.y + vec.vy * t + 0.5 * 540 * t * t;
         if (py > height) break;
         ctx.beginPath();
         ctx.arc(px, py, Math.max(2.5, 6 - step * 0.26), 0, Math.PI * 2);
@@ -1497,13 +1659,19 @@ function draw() {
       ctx.textAlign = "center";
       ctx.fillText(`${vec.deg}°  •  ${vec.powerPct}%`, hand.x + 48, hand.y - 55);
     }
-  } else if (!snowball && shotsLeft > 0 && gameState === "playing" && roundClearTimer === 0) {
-    ctx.fillStyle = "#ffffff";
+  } else if (snowballs.length === 0 && shotsLeft > 0 && gameState === "playing" && roundClearTimer === 0) {
+    // Snowball held in Elf's hand (red-gold bomb if Explosive Round is active!)
+    ctx.fillStyle = activePowerup === "explosive" ? "#ff5252" : "#ffffff";
     ctx.beginPath();
-    ctx.arc(hand.x, hand.y, 9, 0, Math.PI * 2);
+    ctx.arc(hand.x, hand.y, activePowerup === "explosive" ? 11 : 9, 0, Math.PI * 2);
     ctx.fill();
+    if (activePowerup === "explosive") {
+      ctx.strokeStyle = "#ffd54f";
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    }
 
-    if (round === 1 && shotsLeft >= 3 && cameraX < 40) {
+    if (round === 1 && shotsLeft >= 5 && cameraX < 40) {
       ctx.font = "bold 13px 'Segoe UI', Arial, sans-serif";
       ctx.fillStyle = "#ffd54f";
       ctx.textAlign = "left";
@@ -1511,25 +1679,37 @@ function draw() {
     }
   }
 
-  // Active Snowball
-  if (snowball) {
-    snowball.trail.slice(-10).forEach((pt, idx) => {
+  // Active Snowballs
+  snowballs.forEach(b => {
+    b.trail.slice(-10).forEach((pt, idx) => {
       ctx.globalAlpha = ((idx + 1) / 11) * 0.45;
-      ctx.fillStyle = "#ffffff";
+      ctx.fillStyle = b.explosive ? "#ff8a80" : "#ffffff";
       ctx.beginPath();
-      ctx.arc(pt.x, pt.y, snowball.r * 0.72, 0, Math.PI * 2);
+      ctx.arc(pt.x, pt.y, b.r * 0.72, 0, Math.PI * 2);
       ctx.fill();
     });
     ctx.globalAlpha = 1;
 
-    ctx.fillStyle = "#ffffff";
+    ctx.fillStyle = b.explosive ? "#e53935" : "#ffffff";
     ctx.beginPath();
-    ctx.arc(snowball.x, snowball.y, snowball.r, 0, Math.PI * 2);
+    ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = "#64b5f6";
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = b.explosive ? "#ffd54f" : "#64b5f6";
+    ctx.lineWidth = 2.5;
     ctx.stroke();
-  }
+  });
+
+  // Explosive Blast Shockwave Rings
+  blastRings.forEach(br => {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, br.life / br.maxLife) * 0.85;
+    ctx.strokeStyle = "#ffd54f";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(br.x, br.y, br.r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  });
 
   // Particles
   particles.forEach(pt => {
@@ -1556,33 +1736,17 @@ function draw() {
 
   ctx.restore(); // End camera transform
 
-  // Fixed Screen-Space 2-Axis Wind Gauge & Target Distance Indicator
-  if (gameState === "playing") {
-    ctx.fillStyle = "rgba(13, 27, 51, 0.82)";
+  // Off-screen Target Distance Badge when target is outside current viewport
+  if (gameState === "playing" && targetObj && !targetObj.tipped && targetObj.x > cameraX + viewW - 20) {
+    const distMeters = Math.max(10, Math.round((targetObj.x - getElfHandPos().x) / 14));
+    ctx.fillStyle = "rgba(229, 57, 53, 0.9)";
     ctx.beginPath();
-    ctx.roundRect(viewW / 2 - 92, 54, 184, 26, 13);
+    ctx.roundRect(viewW - 118, 56, 108, 26, 13);
     ctx.fill();
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-
     ctx.font = "bold 12px 'Segoe UI', Arial, sans-serif";
-    ctx.fillStyle = "#bae6fd";
+    ctx.fillStyle = "#ffffff";
     ctx.textAlign = "center";
-    const windMag = Math.round(Math.hypot(wind.ax, wind.ay) / 20);
-    ctx.fillText(`${wind.arrow} WIND: ${wind.label} (${windMag} kt)`, viewW / 2, 71);
-
-    // Off-screen Target Direction Badge when target is outside current viewport
-    if (targetObj && !targetObj.tipped && targetObj.x > cameraX + viewW - 20) {
-      const distMeters = Math.max(10, Math.round((targetObj.x - getElfHandPos().x) / 14));
-      ctx.fillStyle = "rgba(229, 57, 53, 0.9)";
-      ctx.beginPath();
-      ctx.roundRect(viewW - 118, 92, 108, 26, 13);
-      ctx.fill();
-      ctx.font = "bold 12px 'Segoe UI', Arial, sans-serif";
-      ctx.fillStyle = "#ffffff";
-      ctx.fillText(`🎯 ${distMeters}m ➡`, viewW - 64, 109);
-    }
+    ctx.fillText(`🎯 ${distMeters}m ➡`, viewW - 64, 73);
   }
 
   ctx.restore();
