@@ -59,12 +59,12 @@
   }
 
   .hud-pill {
-    background: rgba(13, 27, 51, 0.86);
+    background: rgba(13, 27, 51, 0.85);
     border: 2px solid rgba(255, 255, 255, 0.25);
     border-radius: 999px;
     padding: 6px 10px;
     font-weight: bold;
-    font-size: 0.85rem;
+    font-size: 0.88rem;
     display: flex;
     align-items: center;
     gap: 4px;
@@ -128,7 +128,7 @@
   }
 
   .overlay p {
-    font-size: 0.98rem;
+    font-size: 1rem;
     line-height: 1.45;
     color: #dbeafe;
     max-width: 400px;
@@ -143,18 +143,18 @@
     border-radius: 999px;
     font-weight: bold;
     font-size: 1rem;
-    margin-bottom: 14px;
+    margin-bottom: 16px;
   }
 
   .legend {
     display: flex;
-    gap: 8px;
+    gap: 10px;
     justify-content: center;
     flex-wrap: wrap;
     margin-bottom: 18px;
-    font-size: 0.83rem;
+    font-size: 0.86rem;
     background: rgba(255, 255, 255, 0.08);
-    padding: 10px 12px;
+    padding: 10px 14px;
     border-radius: 14px;
   }
 
@@ -243,8 +243,8 @@
   <div class="hud">
     <a class="hub-link" href="../">⬅ Hub</a>
     <div class="hud-pill">⭐ <span id="scoreVal">0</span></div>
-    <div class="hud-pill">🏰 Stg <span id="stageVal">1</span></div>
-    <div class="hud-pill" id="shotsVal">⚪⚪⚪</div>
+    <div class="hud-pill">🔥 <span id="streakVal">0</span>x</div>
+    <div class="hud-pill" id="livesVal">❤️❤️❤️</div>
     <button class="music-btn" id="musicToggleBtn" title="Toggle Music" aria-label="Toggle Music">🎵</button>
   </div>
 
@@ -253,18 +253,17 @@
   <!-- Start Screen -->
   <div class="overlay" id="startOverlay">
     <h1>🎯 Elf Target Toss</h1>
-    <p>Pull back the slingshot and launch snowballs straight down the lane! Hit the top of the front present tower to tip it backward into the towers behind it—and shoot floating power-ups for extra shots!</p>
+    <p>Drag back and release (or tap directly at a target) to fling snowballs across the North Pole Carnival! Hit bullseyes and golden stars—watch out for Grinch coal bombs!</p>
     <div class="best-pill" id="startBestText">🏆 Best Score (EASY): 0</div>
     <div class="legend">
-      <span>🎁 Tipped Tower: +10</span>
-      <span>⚪ +1 Shot Orb</span>
-      <span>❄️ Giant Ball</span>
-      <span>⚡ Triple Split</span>
+      <span>🎯 Target: +1 to +3</span>
+      <span>⭐ Golden Star: +5</span>
+      <span>💣 Coal Bomb: -1 ❤️</span>
     </div>
     <div class="diff-group">
-      <button class="diff-btn active" data-diff="easy">Easy (+1 Shot)</button>
+      <button class="diff-btn active" data-diff="easy">Easy (5 ❤️)</button>
       <button class="diff-btn" data-diff="medium">Medium</button>
-      <button class="diff-btn" data-diff="hard">Hard (Wind + Deep)</button>
+      <button class="diff-btn" data-diff="hard">Hard (Wind + Fast)</button>
     </div>
     <button class="action-btn" id="startBtn">Start Tossing</button>
     <a class="secondary-btn" href="../">⬅ Back to Trophy Hub</a>
@@ -272,14 +271,14 @@
 
   <!-- Game Over Screen -->
   <div class="overlay hidden" id="endOverlay">
-    <h1 id="endTitle">Out of Snowballs!</h1>
+    <h1 id="endTitle">Carnival Round Over!</h1>
     <div class="new-best-badge hidden" id="newBestBadge">🎉 NEW PERSONAL BEST! 🎉</div>
     <div class="stars-display" id="starsDisplay">⭐⭐⭐</div>
-    <p id="endStats">Score: 0 • Stage: 1 • Best: 0</p>
+    <p id="endStats">Score: 0 • Hits: 0 • Best: 0</p>
     <div class="diff-group">
-      <button class="diff-btn active" data-diff="easy">Easy (+1 Shot)</button>
+      <button class="diff-btn active" data-diff="easy">Easy (5 ❤️)</button>
       <button class="diff-btn" data-diff="medium">Medium</button>
-      <button class="diff-btn" data-diff="hard">Hard (Wind + Deep)</button>
+      <button class="diff-btn" data-diff="hard">Hard (Wind + Fast)</button>
     </div>
     <button class="action-btn" id="restartBtn">Play Again</button>
     <a class="secondary-btn" href="../">⬅ Back to Trophy Hub</a>
@@ -301,8 +300,8 @@ const ctx = canvas.getContext("2d");
 const wrapper = document.getElementById("gameWrapper");
 
 const scoreEl = document.getElementById("scoreVal");
-const stageEl = document.getElementById("stageVal");
-const shotsEl = document.getElementById("shotsVal");
+const streakEl = document.getElementById("streakVal");
+const livesEl = document.getElementById("livesVal");
 const musicToggleBtn = document.getElementById("musicToggleBtn");
 const startBestText = document.getElementById("startBestText");
 const startOverlay = document.getElementById("startOverlay");
@@ -363,6 +362,7 @@ const NOTE_FREQ = {
   C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.00, A4: 440.00, B4: 493.88, C5: 523.25
 };
 
+// Upbeat 8-bit Jingle Bells Loop
 const MELODY_SEQ = [
   "E4", null, "E4", null, "E4", null, null, null,
   "E4", null, "E4", null, "E4", null, null, null,
@@ -481,66 +481,54 @@ musicToggleBtn.addEventListener("click", (e) => {
   }
 });
 
-function sfxLaunch() {
-  playTone(260, "sine", 0.16, 0.14, 620);
+function sfxThrow() {
+  playTone(320, "sine", 0.14, 0.12, 680);
 }
 
-function sfxTowerTip(chainCount) {
-  const base = 360 + Math.min(440, chainCount * 60);
-  playTone(base, "triangle", 0.15, 0.16, base * 1.32);
+function sfxHit(points, streakCount) {
+  const base = 440 + Math.min(360, streakCount * 35);
+  playTone(base, "triangle", 0.12, 0.16, base * 1.35);
+  if (points >= 3) {
+    setTimeout(() => playTone(base * 1.5, "sine", 0.18, 0.16, base * 1.9), 65);
+  }
 }
 
-function sfxThud() {
-  playTone(165, "sine", 0.09, 0.12, 95);
+function sfxMiss() {
+  playTone(230, "sine", 0.18, 0.12, 130);
 }
 
-function sfxPowerup() {
-  playTone(587.33, "sine", 0.11, 0.16, 880);
-  setTimeout(() => playTone(880, "triangle", 0.18, 0.16, 1174.66), 75);
-}
-
-function sfxStageClear() {
-  playTone(523.25, "triangle", 0.14, 0.16, 659.25);
-  setTimeout(() => playTone(659.25, "triangle", 0.16, 0.16, 783.99), 110);
-  setTimeout(() => playTone(783.99, "sine", 0.28, 0.18, 1046.5), 220);
+function sfxBomb() {
+  playTone(150, "sawtooth", 0.34, 0.2, 52);
 }
 
 const DIFFICULTIES = {
-  easy:   { extraShots: 1, spareBonus: 15, stability: 0.85, windMax: 0 },
-  medium: { extraShots: 0, spareBonus: 20, stability: 1.0,  windMax: 0 },
-  hard:   { extraShots: 0, spareBonus: 25, stability: 1.18, windMax: 110 }
+  easy:   { lives: 5, speedMult: 0.85, bombChance: 0.0,  windMax: 0 },
+  medium: { lives: 3, speedMult: 1.15, bombChance: 0.22, windMax: 0 },
+  hard:   { lives: 3, speedMult: 1.45, bombChance: 0.32, windMax: 140 }
 };
-
-const TOWER_PALETTES = [
-  { body: "#e53935", ribbon: "#ffd54f", top: "#2e7d32" },
-  { body: "#1e88e5", ribbon: "#ffffff", top: "#fb8c00" },
-  { body: "#2e7d32", ribbon: "#ff5252", top: "#8e24aa" },
-  { body: "#8e24aa", ribbon: "#ffd54f", top: "#e53935" }
-];
 
 let currentDiff = "easy";
 let gameState = "start";
 let score = 0;
-let stage = 1;
-let shotsLeft = 3;
-let chainCounter = 0;
-let activePowerup = null; // null | "giant" | "triple"
+let hits = 0;
+let streak = 0;
+let lives = 3;
 let lastTime = 0;
 let shakeTimer = 0;
-let stageClearTimer = 0;
-let settleCheckTimer = 0;
 let windAccel = 0;
+let windTimer = 0;
 
-let towers = [];
-let powerups = [];
+let targets = [];
 let snowballs = [];
 let particles = [];
 let popups = [];
 let snowflakes = [];
 
-// Slingshot state (centered foreground aiming into the screen!)
-let isDragging = false;
-let dragPoint = { x: 0, y: 0 };
+// Slingshot / Aiming state
+let isAiming = false;
+let pointerPos = { x: 0, y: 0 };
+let dragStart = null;
+let reloadTimer = 0;
 
 function getBestScores() {
   try {
@@ -566,7 +554,7 @@ function refreshBestLabels() {
   const bestForDiff = bests[currentDiff] || 0;
   startBestText.textContent = `🏆 Best Score (${currentDiff.toUpperCase()}): ${bestForDiff}`;
   if (gameState === "gameover") {
-    endStats.textContent = `Score: ${score}  •  Stage Reached: ${stage}  •  Best (${currentDiff.toUpperCase()}): ${bestForDiff}`;
+    endStats.textContent = `Score: ${score}  •  Hits: ${hits}  •  Best (${currentDiff.toUpperCase()}): ${bestForDiff}`;
   }
 }
 
@@ -606,56 +594,32 @@ document.querySelectorAll(".diff-btn").forEach(btn => {
 });
 refreshBestLabels();
 
-function getSlingOrigin() {
+function getLauncherPos() {
   const width = wrapper.clientWidth || 400;
   const height = wrapper.clientHeight || 720;
-  return { x: width * 0.5, y: height - 115 };
-}
-
-// 3D-perspective projection down the snowy lane into the screen!
-// x: horizontal offset from center (-160 to +160 world units)
-// y: height above lane floor (0 = floor, 120 = top of tall tower)
-// z: depth into the screen (0 = slingshot foreground, 1 = far end of lane)
-function project3D(wx, wy, wz) {
-  const width = wrapper.clientWidth || 400;
-  const height = wrapper.clientHeight || 720;
-
-  const horizonY = height * 0.27;
-  const nearFloorY = height - 88;
-
-  // Perspective scale shrinks smoothly with depth z
-  const persp = 1 / (1 + wz * 1.85);
-  const floorScreenY = horizonY + (nearFloorY - horizonY) * persp;
-
-  const sx = width * 0.5 + wx * persp * 1.25;
-  const sy = floorScreenY - wy * persp * 1.35;
-
-  return { sx, sy, scale: persp, floorY: floorScreenY };
+  return { x: width * 0.5, y: height - 92 };
 }
 
 function updateHud() {
   scoreEl.textContent = score;
-  stageEl.textContent = stage;
-  let shotIcons = shotsLeft > 0 ? "⚪".repeat(shotsLeft) : "0";
-  if (activePowerup === "giant") shotIcons += " ❄️";
-  if (activePowerup === "triple") shotIcons += " ⚡";
-  shotsEl.textContent = shotIcons;
+  streakEl.textContent = streak;
+  livesEl.textContent = lives > 0 ? "❤️".repeat(lives) : "💔";
 }
 
-function addPopup(sx, sy, text, color) {
-  popups.push({ x: sx, y: sy, text, color, life: 1.05, maxLife: 1.05 });
+function addPopup(x, y, text, color) {
+  popups.push({ x, y, text, color, life: 0.9, maxLife: 0.9 });
 }
 
-function burstParticles(sx, sy, color, count = 14) {
+function burstParticles(x, y, color, count = 16) {
   for (let i = 0; i < count; i++) {
     const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
-    const speed = 65 + Math.random() * 175;
+    const speed = 80 + Math.random() * 195;
     particles.push({
-      x: sx,
-      y: sy,
+      x,
+      y,
       vx: Math.cos(angle) * speed,
       vy: Math.sin(angle) * speed - 40,
-      radius: 3 + Math.random() * 3.8,
+      radius: 3.5 + Math.random() * 4,
       color,
       life: 0.45 + Math.random() * 0.25,
       maxLife: 0.7
@@ -663,108 +627,80 @@ function burstParticles(sx, sy, color, count = 14) {
   }
 }
 
-function createPresentTower(wx, wz, heightUnits = 115, paletteIdx = 0, hasStar = false) {
-  return {
-    wx,          // lateral position across lane
-    wz,          // depth position down the lane (0.28 .. 0.88)
-    w: 44,
-    h: heightUnits,
-    tiltZ: 0,    // angle tipping backward into the screen (0 = upright, PI/2 = flat on floor)
-    tiltVelZ: 0,
-    tiltX: 0,    // slight sideways lean if hit off-center
-    tiltVelX: 0,
-    tipped: false,
-    dominoTriggered: false,
-    palette: TOWER_PALETTES[paletteIdx % TOWER_PALETTES.length],
-    hasStar
-  };
+function getLaneY(laneIdx) {
+  const height = wrapper.clientHeight || 720;
+  const ratios = [0.22, 0.36, 0.50];
+  return height * ratios[laneIdx];
 }
 
-function createPowerupOrb(wx, wy, wz, type) {
-  return {
-    wx,
-    baseWy: wy,
-    wy,
-    wz,
-    r: 22,
-    type, // "shot" | "giant" | "triple"
-    phase: Math.random() * Math.PI * 2,
-    collected: false
-  };
-}
-
-function buildStage(stageNum) {
+function spawnTargetInLane(laneIdx, initialX = null) {
+  const width = wrapper.clientWidth || 400;
   const cfg = DIFFICULTIES[currentDiff];
+  const scaleSpeed = cfg.speedMult * (1 + Math.min(0.85, score * 0.008));
 
-  towers = [];
-  powerups = [];
-  snowballs = [];
-  chainCounter = 0;
-  activePowerup = null;
-  stageClearTimer = 0;
-  settleCheckTimer = 0;
-  isDragging = false;
+  const dir = Math.random() < 0.5 ? 1 : -1;
+  const roll = Math.random();
 
-  windAccel = cfg.windMax > 0
-    ? (Math.random() < 0.5 ? -1 : 1) * (40 + Math.random() * (cfg.windMax - 40))
-    : 0;
+  let kind = "bullseye";
+  let radius = laneIdx === 0 ? 28 : laneIdx === 1 ? 33 : 38;
+  let baseSpeed = (laneIdx === 0 ? 125 : laneIdx === 1 ? 95 : 75) * scaleSpeed;
 
-  const pattern = (stageNum - 1) % 4;
-
-  if (pattern === 0) {
-    // Pattern 0: Straight-In Domino Line! 3 tall present towers lined up straight into the screen!
-    shotsLeft = 2 + cfg.extraShots;
-    towers.push(createPresentTower(0, 0.32, 118, 0, false));
-    towers.push(createPresentTower(0, 0.54, 122, 1, false));
-    towers.push(createPresentTower(0, 0.76, 126, 2, true));
-
-    // Floating +1 Extra Shot orb off to the right
-    powerups.push(createPowerupOrb(82, 72, 0.46, "shot"));
-  } else if (pattern === 1) {
-    // Pattern 1: Twin Domino Columns (Left & Right Lanes) + Giant Snowball Power-up
-    shotsLeft = 3 + cfg.extraShots;
-    towers.push(createPresentTower(-54, 0.34, 115, 0, false));
-    towers.push(createPresentTower(-54, 0.58, 120, 2, true));
-
-    towers.push(createPresentTower(54, 0.34, 115, 1, false));
-    towers.push(createPresentTower(54, 0.58, 120, 3, true));
-
-    powerups.push(createPowerupOrb(0, 88, 0.44, "giant"));
-    powerups.push(createPowerupOrb(92, 65, 0.66, "shot"));
-  } else if (pattern === 2) {
-    // Pattern 2: Y-Fork Domino Chain (Front tower splits into two back towers!) + Triple Split Power-up
-    shotsLeft = 2 + cfg.extraShots;
-    towers.push(createPresentTower(0, 0.30, 122, 3, false));
-    towers.push(createPresentTower(-36, 0.52, 120, 0, false));
-    towers.push(createPresentTower(36, 0.52, 120, 1, false));
-    towers.push(createPresentTower(0, 0.75, 128, 2, true));
-
-    powerups.push(createPowerupOrb(-88, 78, 0.42, "triple"));
-    powerups.push(createPowerupOrb(88, 78, 0.62, "shot"));
-  } else {
-    // Pattern 3: 4-Tower Deep Runway + Diagonal Side Chain
-    shotsLeft = 3 + cfg.extraShots;
-    towers.push(createPresentTower(-22, 0.28, 114, 0, false));
-    towers.push(createPresentTower(-12, 0.48, 118, 1, false));
-    towers.push(createPresentTower(6,   0.68, 122, 2, false));
-    towers.push(createPresentTower(18,  0.86, 126, 3, true));
-
-    powerups.push(createPowerupOrb(86, 82, 0.40, "shot"));
-    powerups.push(createPowerupOrb(-86, 74, 0.58, "giant"));
+  if (laneIdx === 0 && roll < 0.32) {
+    kind = "star";
+    radius = 25;
+    baseSpeed *= 1.25;
+  } else if (cfg.bombChance > 0 && roll < cfg.bombChance) {
+    kind = "bomb";
+    radius = 27;
   }
 
-  updateHud();
+  const startX = initialX !== null
+    ? initialX
+    : (dir > 0 ? -radius - 10 : width + radius + 10);
+
+  targets.push({
+    lane: laneIdx,
+    kind,
+    x: startX,
+    baseY: getLaneY(laneIdx),
+    y: getLaneY(laneIdx),
+    r: radius,
+    vx: dir * baseSpeed,
+    bobPhase: Math.random() * Math.PI * 2,
+    bobAmp: laneIdx === 0 ? 10 : 6,
+    spin: 0,
+    hitFlash: 0
+  });
 }
 
 function startGame() {
   initAudio();
+  const cfg = DIFFICULTIES[currentDiff];
+  const width = wrapper.clientWidth || 400;
+
   score = 0;
-  stage = 1;
+  hits = 0;
+  streak = 0;
+  lives = cfg.lives;
   shakeTimer = 0;
+  reloadTimer = 0;
+  isAiming = false;
+  dragStart = null;
+  windAccel = cfg.windMax > 0 ? (Math.random() < 0.5 ? -85 : 85) : 0;
+  windTimer = 4.5;
+
+  targets = [];
+  snowballs = [];
   particles = [];
   popups = [];
 
-  buildStage(stage);
+  // Populate initial targets across all 3 carnival lanes
+  spawnTargetInLane(0, width * 0.3);
+  spawnTargetInLane(1, width * 0.72);
+  spawnTargetInLane(1, width * 0.22);
+  spawnTargetInLane(2, width * 0.5);
+
+  updateHud();
   startOverlay.classList.add("hidden");
   endOverlay.classList.add("hidden");
   gameState = "playing";
@@ -775,38 +711,52 @@ function startGame() {
 
 function endGame() {
   gameState = "gameover";
-  isDragging = false;
+  isAiming = false;
   stopMusic();
   const { best, isNew } = saveBestScore(currentDiff, score);
   refreshBestLabels();
 
   const starsEarned = typeof ElfProgress !== "undefined"
-    ? ElfProgress.awardStars(GAME_ID, score, [70, 160, 280])
-    : (score >= 280 ? 3 : score >= 160 ? 2 : 1);
+    ? ElfProgress.awardStars(GAME_ID, score, [20, 45, 80])
+    : (score >= 80 ? 3 : score >= 45 ? 2 : 1);
 
-  endTitle.textContent = "Out of Snowballs!";
+  endTitle.textContent = "Carnival Round Over!";
   newBestBadge.classList.toggle("hidden", !isNew || score === 0);
   starsDisplay.textContent = "⭐".repeat(starsEarned) + "☆".repeat(3 - starsEarned);
-  endStats.textContent = `Score: ${score}  •  Stage Reached: ${stage}  •  Best (${currentDiff.toUpperCase()}): ${best}`;
+  endStats.textContent = `Score: ${score}  •  Hits: ${hits}  •  Best (${currentDiff.toUpperCase()}): ${best}`;
   endOverlay.classList.remove("hidden");
 }
 
-// Compute 3D launch velocity from slingshot pullback
-// Pulling DOWN launches deeper (vz) and higher (vy); pulling LEFT/RIGHT steers horizontally (vx)
-function get3DLaunchVelocity(origin, pullPos) {
-  const dx = origin.x - pullPos.x; // pull left -> aim right (+vx)
-  const dy = pullPos.y - origin.y; // pull down -> launch forward (+vz) and up (+vy)
-  const maxPull = 135;
-  const clampedDy = Math.max(0, Math.min(maxPull, dy));
-  const clampedDx = Math.max(-maxPull, Math.min(maxPull, dx));
-  const powerRatio = clampedDy / maxPull;
+function computeLaunchVelocity(targetX, targetY) {
+  const launcher = getLauncherPos();
+  const dx = targetX - launcher.x;
+  const dy = Math.min(-120, targetY - launcher.y);
+  const dist = Math.hypot(dx, dy);
+  const flightTime = Math.max(0.28, Math.min(0.62, dist / 980));
 
-  return {
-    vx: (clampedDx / maxPull) * 210,
-    vy: 155 + powerRatio * 290, // upward arc
-    vz: 0.42 + powerRatio * 0.85, // depth speed into screen (z units/sec)
-    powerRatio
-  };
+  const vx = dx / flightTime;
+  const gravity = 460;
+  const vy = (dy - 0.5 * gravity * flightTime * flightTime) / flightTime;
+  return { vx, vy, gravity };
+}
+
+function fireSnowballAt(aimX, aimY) {
+  if (gameState !== "playing" || reloadTimer > 0) return;
+  const launcher = getLauncherPos();
+  const { vx, vy, gravity } = computeLaunchVelocity(aimX, aimY);
+
+  snowballs.push({
+    x: launcher.x,
+    y: launcher.y,
+    vx,
+    vy,
+    gravity,
+    r: 13,
+    trail: []
+  });
+
+  reloadTimer = 0.24;
+  sfxThrow();
 }
 
 function getCanvasCoords(e) {
@@ -819,106 +769,61 @@ function getCanvasCoords(e) {
 
 canvas.addEventListener("pointerdown", (e) => {
   e.preventDefault();
-  if (gameState !== "playing" || shotsLeft <= 0 || stageClearTimer > 0) return;
+  if (gameState !== "playing") return;
   initAudio();
   const pos = getCanvasCoords(e);
-  const origin = getSlingOrigin();
-  if (Math.hypot(pos.x - origin.x, pos.y - origin.y) <= 150) {
-    isDragging = true;
-    dragPoint = pos;
-  }
+  isAiming = true;
+  dragStart = pos;
+  pointerPos = pos;
 });
 
 canvas.addEventListener("pointermove", (e) => {
-  if (!isDragging || gameState !== "playing") return;
-  dragPoint = getCanvasCoords(e);
+  if (!isAiming || gameState !== "playing") return;
+  pointerPos = getCanvasCoords(e);
 });
 
-canvas.addEventListener("pointerup", () => {
-  if (!isDragging || gameState !== "playing") return;
-  isDragging = false;
-  const origin = getSlingOrigin();
-  const { vx, vy, vz, powerRatio } = get3DLaunchVelocity(origin, dragPoint);
+canvas.addEventListener("pointerup", (e) => {
+  if (!isAiming || gameState !== "playing") return;
+  const endPos = getCanvasCoords(e);
+  isAiming = false;
 
-  if (powerRatio >= 0.14 && shotsLeft > 0) {
-    shotsLeft--;
-    chainCounter = 0;
-    settleCheckTimer = 1.8;
+  const launcher = getLauncherPos();
+  const pullDist = Math.hypot(endPos.x - dragStart.x, endPos.y - dragStart.y);
 
-    const pwr = activePowerup;
-    activePowerup = null;
-    updateHud();
-
-    if (pwr === "triple") {
-      [-42, 0, 42].forEach(spreadVx => {
-        snowballs.push({
-          wx: 0,
-          wy: 28,
-          wz: 0.02,
-          vx: vx + spreadVx,
-          vy,
-          vz,
-          r: 15,
-          heavy: 1.0,
-          trail: [],
-          life: 3.2
-        });
-      });
-    } else {
-      snowballs.push({
-        wx: 0,
-        wy: 28,
-        wz: 0.02,
-        vx,
-        vy,
-        vz,
-        r: pwr === "giant" ? 24 : 15,
-        heavy: pwr === "giant" ? 1.85 : 1.0,
-        trail: [],
-        life: 3.2
-      });
-    }
-    sfxLaunch();
+  // Supports both slingshot pull-back AND direct tap-to-throw at a target!
+  if (pullDist > 26 && endPos.y > dragStart.y + 12) {
+    const aimX = launcher.x - (endPos.x - dragStart.x) * 2.2;
+    const aimY = launcher.y - (endPos.y - dragStart.y) * 2.4;
+    fireSnowballAt(aimX, aimY);
+  } else {
+    fireSnowballAt(endPos.x, endPos.y);
   }
+  dragStart = null;
 });
 
 canvas.addEventListener("pointercancel", () => {
-  isDragging = false;
+  isAiming = false;
+  dragStart = null;
 });
 
 document.getElementById("startBtn").addEventListener("click", startGame);
 document.getElementById("restartBtn").addEventListener("click", startGame);
 
-function awardTowerTipped(t) {
-  if (t.tipped) return;
-  t.tipped = true;
-  chainCounter++;
-
-  const basePts = t.hasStar ? 20 : 10;
-  const chainBonus = chainCounter > 1 ? Math.min(30, (chainCounter - 1) * 5) : 0;
-  const totalPts = basePts + chainBonus;
-  score += totalPts;
-  updateHud();
-
-  sfxTowerTip(chainCounter);
-  const proj = project3D(t.wx, t.h * 0.4, t.wz);
-  burstParticles(proj.sx, proj.sy, t.hasStar ? "#ffd54f" : t.palette.body, t.hasStar ? 20 : 14);
-
-  const label = t.hasStar
-    ? `⭐ STAR TOWER! +${totalPts}`
-    : chainCounter > 1
-      ? `💥 DOMINO CHAIN x${chainCounter}! +${totalPts}`
-      : `🎁 TOWER TIPPED! +${totalPts}`;
-  addPopup(proj.sx, proj.sy - 18, label, t.hasStar ? "#ffd54f" : "#69f0ae");
-}
-
 function update(dt) {
   const width = wrapper.clientWidth;
   const height = wrapper.clientHeight;
   const cfg = DIFFICULTIES[currentDiff];
-  const gravity = 520;
 
   if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - dt);
+  if (reloadTimer > 0) reloadTimer = Math.max(0, reloadTimer - dt);
+
+  if (cfg.windMax > 0) {
+    windTimer -= dt;
+    if (windTimer <= 0) {
+      windTimer = 4.2 + Math.random() * 2.5;
+      windAccel = (Math.random() < 0.5 ? -1 : 1) * (75 + Math.random() * (cfg.windMax - 75));
+    }
+  }
 
   snowflakes.forEach(f => {
     f.y += f.speed * dt;
@@ -932,262 +837,178 @@ function update(dt) {
     if (f.x > width) f.x -= width;
   });
 
-  // Float powerup orbs gently
-  powerups.forEach(p => {
-    if (!p.collected) {
-      p.phase += dt * 3.2;
-      p.wy = p.baseWy + Math.sin(p.phase) * 7;
-    }
-  });
+  // Update carnival targets
+  for (let i = targets.length - 1; i >= 0; i--) {
+    const t = targets[i];
+    t.x += t.vx * dt;
+    t.bobPhase += dt * 3.4;
+    t.y = t.baseY + Math.sin(t.bobPhase) * t.bobAmp;
+    t.spin += dt * 2.2;
 
-  // 1. Update 3D snowballs flying down the lane
+    if ((t.vx > 0 && t.x - t.r > width + 30) || (t.vx < 0 && t.x + t.r < -30)) {
+      const lane = t.lane;
+      targets.splice(i, 1);
+      spawnTargetInLane(lane);
+    }
+  }
+
+  // Update flying snowballs
   for (let i = snowballs.length - 1; i >= 0; i--) {
-    const s = snowballs[i];
-    s.trail.push({ wx: s.wx, wy: s.wy, wz: s.wz });
-    if (s.trail.length > 10) s.trail.shift();
+    const b = snowballs[i];
+    b.trail.push({ x: b.x, y: b.y });
+    if (b.trail.length > 8) b.trail.shift();
 
-    s.vy -= gravity * dt;
-    s.vx += windAccel * dt;
-    s.wx += s.vx * dt;
-    s.wy += s.vy * dt;
-    s.wz += s.vz * dt;
-    s.life -= dt;
+    b.x += b.vx * dt;
+    b.y += b.vy * dt;
+    b.vy += b.gravity * dt;
+    b.vx += windAccel * dt;
 
-    // Gentle bounce off snowy lane floor
-    if (s.wy < 10 && s.vy < 0) {
-      s.wy = 10;
-      s.vy = -s.vy * 0.42;
-      s.vz *= 0.72;
-      s.vx *= 0.75;
-      const p = project3D(s.wx, 0, s.wz);
-      burstParticles(p.sx, p.sy, "#ffffff", 6);
-    }
+    // Shrink slightly as snowball flies deeper toward targets
+    const depthRatio = Math.max(0.58, Math.min(1, b.y / (height - 92)));
+    b.r = 13 * depthRatio;
 
-    // Check collision against floating Power-Up Orbs
-    for (const p of powerups) {
-      if (p.collected) continue;
-      const dz = Math.abs(s.wz - p.wz);
-      const dx = Math.abs(s.wx - p.wx);
-      const dy = Math.abs(s.wy - p.wy);
-      if (dz < 0.065 && Math.hypot(dx, dy) < p.r + s.r) {
-        p.collected = true;
-        sfxPowerup();
-        const proj = project3D(p.wx, p.wy, p.wz);
-        burstParticles(proj.sx, proj.sy, "#ffd54f", 18);
+    let hitHandled = false;
 
-        if (p.type === "shot") {
-          shotsLeft++;
-          score += 5;
-          addPopup(proj.sx, proj.sy - 14, "⚪ +1 EXTRA SHOT! (+5)", "#69f0ae");
-        } else if (p.type === "giant") {
-          activePowerup = "giant";
-          score += 10;
-          addPopup(proj.sx, proj.sy - 14, "❄️ GIANT SNOWBALL READY!", "#40c4ff");
-        } else if (p.type === "triple") {
-          activePowerup = "triple";
-          score += 10;
-          addPopup(proj.sx, proj.sy - 14, "⚡ TRIPLE SPLIT READY!", "#ffd54f");
+    // Check collision against targets when snowball is near apex/descending or passing target plane
+    if (b.vy > -260) {
+      for (let j = targets.length - 1; j >= 0; j--) {
+        const t = targets[j];
+        const dist = Math.hypot(b.x - t.x, b.y - t.y);
+        if (dist <= t.r + b.r * 0.75) {
+          hitHandled = true;
+          const lane = t.lane;
+          targets.splice(j, 1);
+          spawnTargetInLane(lane);
+
+          if (t.kind === "bomb") {
+            streak = 0;
+            lives--;
+            shakeTimer = 0.28;
+            sfxBomb();
+            burstParticles(t.x, t.y, "#ff5252", 22);
+            addPopup(t.x, t.y - 16, "💥 COAL BOMB! -1 ❤️", "#ff5252");
+            updateHud();
+            if (lives <= 0) {
+              snowballs.splice(i, 1);
+              endGame();
+              return;
+            }
+          } else {
+            hits++;
+            streak++;
+            const bonusMult = streak >= 5 ? 2 : 1;
+            let basePts = 1;
+            let label = "+1";
+            let color = "#ffffff";
+
+            if (t.kind === "star") {
+              basePts = 5;
+              label = `⭐ STAR! +${basePts * bonusMult}`;
+              color = "#ffd54f";
+            } else {
+              const ringRatio = dist / t.r;
+              if (ringRatio <= 0.36) {
+                basePts = 3;
+                label = `🎯 BULLSEYE! +${basePts * bonusMult}`;
+                color = "#69f0ae";
+              } else if (ringRatio <= 0.68) {
+                basePts = 2;
+                label = `✨ INNER RING! +${basePts * bonusMult}`;
+                color = "#40c4ff";
+              } else {
+                basePts = 1;
+                label = `+${basePts * bonusMult}`;
+                color = "#e0f2fe";
+              }
+            }
+
+            score += basePts * bonusMult;
+            sfxHit(basePts, streak);
+            burstParticles(t.x, t.y, color, basePts >= 3 ? 22 : 14);
+            addPopup(t.x, t.y - 16, label, color);
+            updateHud();
+          }
+          break;
         }
-        updateHud();
       }
     }
 
-    // Check collision against Present Towers in depth (wz)
-    for (const t of towers) {
-      if (t.tipped) continue;
-      const dz = Math.abs(s.wz - t.wz);
-      const dx = Math.abs(s.wx - t.wx);
-      const effectiveHeight = t.h * Math.cos(t.tiltZ);
-
-      if (dz < 0.055 && dx < (t.w * 0.55 + s.r * 0.65) && s.wy >= 0 && s.wy <= effectiveHeight + 12) {
-        // Height factor: hitting near the top (0.6..1.0) tips the tower smoothly; hitting the base barely nudges it!
-        const heightRatio = Math.max(0.15, Math.min(1.15, s.wy / t.h));
-        const tipImpulse = (1.15 + heightRatio * 2.15) * s.heavy / cfg.stability;
-
-        t.tiltVelZ += tipImpulse;
-        t.tiltVelX += ((t.wx - s.wx) * 0.03) / cfg.stability;
-
-        // Snowball deflects back/sideways naturally instead of blasting through everything!
-        s.vz = -Math.abs(s.vz) * 0.35;
-        s.vy = Math.max(70, Math.abs(s.vy) * 0.45);
-        s.vx += (s.wx >= t.wx ? 1 : -1) * (65 + Math.random() * 40);
-
-        shakeTimer = 0.14;
-        settleCheckTimer = Math.max(settleCheckTimer, 1.8);
-        sfxThud();
-        const hitProj = project3D(s.wx, s.wy, t.wz);
-        burstParticles(hitProj.sx, hitProj.sy, "#ffffff", 10);
-        break;
-      }
-    }
-
-    if (s.life <= 0 || s.wz > 1.08 || s.wz < -0.1 || Math.abs(s.wx) > 260) {
+    if (hitHandled) {
       snowballs.splice(i, 1);
+      continue;
+    }
+
+    // Missed throw goes off-screen or drops past floor
+    if (b.y > height + 30 || b.x < -50 || b.x > width + 50) {
+      snowballs.splice(i, 1);
+      streak = 0;
+      lives--;
+      shakeTimer = 0.18;
+      sfxMiss();
+      addPopup(Math.max(70, Math.min(width - 70, b.x)), height - 150, "MISS! -1 ❤️", "#ff8a80");
+      updateHud();
+
+      if (lives <= 0) {
+        endGame();
+        return;
+      }
     }
   }
 
-  // 2. Update Tower Tipping Physics & Domino Chain Collisions!
-  const sortedTowers = towers.slice().sort((a, b) => a.wz - b.wz);
-  for (let i = 0; i < sortedTowers.length; i++) {
-    const t = sortedTowers[i];
-
-    // Gravity pulls a leaning tower down once tilted past ~14 degrees (0.24 rad)
-    if (t.tiltZ > 0.24 && t.tiltZ < Math.PI * 0.5) {
-      t.tiltVelZ += Math.sin(t.tiltZ) * 4.8 * dt;
-    } else if (t.tiltZ > 0 && t.tiltZ <= 0.24) {
-      // Slight restoring stability if only grazed near the bottom!
-      t.tiltVelZ -= Math.sin(t.tiltZ) * 2.4 * dt;
-      if (t.tiltZ < 0.02 && Math.abs(t.tiltVelZ) < 0.15) {
-        t.tiltZ = 0;
-        t.tiltVelZ = 0;
-      }
-    }
-
-    t.tiltZ = Math.max(0, Math.min(Math.PI * 0.5, t.tiltZ + t.tiltVelZ * dt));
-    t.tiltX += t.tiltVelX * dt;
-    t.tiltVelX *= Math.pow(0.25, dt);
-
-    // Check if this falling tower slams into a tower deeper down the lane!
-    if (t.tiltZ > 0.42 && !t.dominoTriggered) {
-      // Reach in depth z as tower falls forward: zReach = sin(tiltZ) * (height / depthScale)
-      const zReach = Math.sin(t.tiltZ) * (t.h / 460);
-      const tipFrontZ = t.wz + zReach;
-
-      for (let j = i + 1; j < sortedTowers.length; j++) {
-        const nextT = sortedTowers[j];
-        if (nextT.tipped) continue;
-        const depthGap = nextT.wz - t.wz;
-        const lateralGap = Math.abs(nextT.wx - t.wx);
-
-        if (depthGap > 0.04 && tipFrontZ >= nextT.wz - 0.02 && lateralGap < 56) {
-          t.dominoTriggered = true;
-          nextT.tiltVelZ += Math.max(1.85, t.tiltVelZ * 0.88);
-          nextT.tiltVelX += (nextT.wx - t.wx) * 0.015;
-          settleCheckTimer = Math.max(settleCheckTimer, 1.7);
-          sfxThud();
-        }
-      }
-    }
-
-    // Award tower tipped once it falls past 58 degrees (~1.02 rad)
-    if (!t.tipped && t.tiltZ >= 1.02) {
-      awardTowerTipped(t);
-      settleCheckTimer = Math.max(settleCheckTimer, 1.4);
-    }
-  }
-
-  // Update 2D screen particles & score popups
   for (let i = particles.length - 1; i >= 0; i--) {
     const pt = particles[i];
     pt.x += pt.vx * dt;
     pt.y += pt.vy * dt;
-    pt.vy += 300 * dt;
+    pt.vy += 260 * dt;
     pt.life -= dt;
     if (pt.life <= 0) particles.splice(i, 1);
   }
 
   for (let i = popups.length - 1; i >= 0; i--) {
     const pop = popups[i];
-    pop.y -= 48 * dt;
+    pop.y -= 52 * dt;
     pop.life -= dt;
     if (pop.life <= 0) popups.splice(i, 1);
   }
-
-  // 3. Check Stage Clear or Out of Shots
-  const allTipped = towers.length > 0 && towers.every(t => t.tipped);
-  if (allTipped && stageClearTimer === 0) {
-    stageClearTimer = 1.45;
-    sfxStageClear();
-    if (shotsLeft > 0) {
-      const bonus = shotsLeft * cfg.spareBonus;
-      score += bonus;
-      updateHud();
-      addPopup(width * 0.5, height * 0.34, `🎯 STAGE CLEAR! +${bonus} SPARE SHOT BONUS!`, "#ffd54f");
-    } else {
-      addPopup(width * 0.5, height * 0.34, `🎯 STAGE ${stage} CLEARED!`, "#69f0ae");
-    }
-  }
-
-  if (stageClearTimer > 0) {
-    stageClearTimer -= dt;
-    if (stageClearTimer <= 0) {
-      stage++;
-      buildStage(stage);
-    }
-    return;
-  }
-
-  if (shotsLeft === 0 && snowballs.length === 0) {
-    settleCheckTimer -= dt;
-    const anyTipping = towers.some(t => !t.tipped && (t.tiltZ > 0.15 || Math.abs(t.tiltVelZ) > 0.25));
-    if (!anyTipping && settleCheckTimer <= 0) {
-      endGame();
-    }
-  }
 }
 
-function drawTower3D(t) {
-  const base = project3D(t.wx, 0, t.wz);
-  const foreshortenY = Math.cos(t.tiltZ);
-  const apparentH = Math.max(14, t.h * base.scale * 1.35 * foreshortenY);
-  const apparentW = t.w * base.scale * 1.25;
-
+function drawTarget(t) {
   ctx.save();
-  ctx.translate(base.sx, base.floorY);
-  ctx.rotate(t.tiltX * 0.35);
+  ctx.translate(t.x, t.y);
 
-  // Drop shadow extending backward on snow as tower tips
-  const shadowLen = apparentW * 0.6 + Math.sin(t.tiltZ) * t.h * base.scale * 0.95;
-  ctx.fillStyle = "rgba(13, 27, 51, 0.28)";
-  ctx.beginPath();
-  ctx.ellipse(0, -shadowLen * 0.35, apparentW * 0.65, Math.max(6, shadowLen * 0.45), 0, 0, Math.PI * 2);
-  ctx.fill();
+  // Carnival wooden post hanging down slightly
+  ctx.fillStyle = "#5d4037";
+  ctx.fillRect(-4, t.r * 0.7, 8, 22);
 
-  // Draw 3 stacked gift tiers that compress with perspective foreshortening as they fall away from the camera
-  const tiers = [
-    { ratio: 0.44, body: t.palette.body, ribbon: t.palette.ribbon, wScale: 1.0 },
-    { ratio: 0.33, body: t.palette.top,  ribbon: "#ffffff",        wScale: 0.86 },
-    { ratio: 0.23, body: t.palette.body, ribbon: t.palette.ribbon, wScale: 0.72 }
-  ];
-
-  let curY = 0;
-  tiers.forEach(tier => {
-    const th = apparentH * tier.ratio;
-    const tw = apparentW * tier.wScale;
-
-    ctx.fillStyle = tier.body;
+  if (t.kind === "bullseye") {
+    // Red & white candy-striped target rings
+    ctx.fillStyle = "#e53935";
     ctx.beginPath();
-    ctx.roundRect(-tw / 2, curY - th, tw, th, 4 * base.scale);
+    ctx.arc(0, 0, t.r, 0, Math.PI * 2);
     ctx.fill();
 
-    // Vertical & horizontal gift ribbon
-    ctx.fillStyle = tier.ribbon;
-    ctx.fillRect(-3 * base.scale, curY - th, 6 * base.scale, th);
-    ctx.fillRect(-tw / 2, curY - th * 0.55, tw, 4 * base.scale);
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(0, 0, t.r * 0.68, 0, Math.PI * 2);
+    ctx.fill();
 
-    // Top lid foreshortened face (becomes more visible as the tower tips backward!)
-    const lidDepth = Math.max(3 * base.scale, Math.sin(t.tiltZ) * tw * 0.55);
-    ctx.fillStyle = "rgba(255, 255, 255, 0.24)";
-    ctx.fillRect(-tw / 2, curY - th - lidDepth * 0.5, tw, lidDepth);
+    ctx.fillStyle = "#e53935";
+    ctx.beginPath();
+    ctx.arc(0, 0, t.r * 0.36, 0, Math.PI * 2);
+    ctx.fill();
 
-    ctx.strokeStyle = t.tipped ? "rgba(255,255,255,0.6)" : "rgba(0,0,0,0.35)";
-    ctx.lineWidth = Math.max(1.2, 2 * base.scale);
-    ctx.strokeRect(-tw / 2, curY - th, tw, th);
-
-    curY -= th;
-  });
-
-  // Golden star topper if present
-  if (t.hasStar) {
-    const starR = 14 * base.scale;
-    ctx.save();
-    ctx.translate(0, curY - starR * 0.85);
+    ctx.fillStyle = "#ffd54f";
+    ctx.beginPath();
+    ctx.arc(0, 0, t.r * 0.14, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (t.kind === "star") {
+    ctx.rotate(Math.sin(t.spin) * 0.25);
     ctx.fillStyle = "#ffd54f";
     ctx.strokeStyle = "#ff6f00";
-    ctx.lineWidth = 2 * base.scale;
+    ctx.lineWidth = 3;
     ctx.beginPath();
     for (let i = 0; i < 10; i++) {
-      const r = i % 2 === 0 ? starR : starR * 0.45;
+      const r = i % 2 === 0 ? t.r * 1.12 : t.r * 0.5;
       const a = (Math.PI / 5) * i - Math.PI / 2;
       if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
       else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
@@ -1195,43 +1016,34 @@ function drawTower3D(t) {
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    ctx.restore();
+  } else if (t.kind === "bomb") {
+    // Grinch Coal Bomb
+    ctx.fillStyle = "#263238";
+    ctx.beginPath();
+    ctx.arc(0, 0, t.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#ff5252";
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    // Fuse & spark
+    ctx.strokeStyle = "#d7ccc8";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(0, -t.r);
+    ctx.quadraticCurveTo(8, -t.r - 10, 14, -t.r - 6);
+    ctx.stroke();
+
+    ctx.fillStyle = "#ffab00";
+    ctx.beginPath();
+    ctx.arc(14, -t.r - 6, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.font = "bold 18px 'Segoe UI', Arial, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("💣", 0, 2);
   }
-
-  ctx.restore();
-}
-
-function drawPowerupOrb3D(p) {
-  if (p.collected) return;
-  const proj = project3D(p.wx, p.wy, p.wz);
-  const r = p.r * proj.scale * 1.25;
-
-  ctx.save();
-  ctx.translate(proj.sx, proj.sy);
-
-  // Glowing halo ring
-  const color = p.type === "shot" ? "#69f0ae" : p.type === "giant" ? "#40c4ff" : "#ffd54f";
-  ctx.fillStyle = color;
-  ctx.globalAlpha = 0.28 + Math.sin(p.phase * 2) * 0.12;
-  ctx.beginPath();
-  ctx.arc(0, 0, r * 1.38, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.globalAlpha = 1;
-
-  ctx.fillStyle = "#0d1b33";
-  ctx.strokeStyle = color;
-  ctx.lineWidth = Math.max(2, 3 * proj.scale);
-  ctx.beginPath();
-  ctx.arc(0, 0, r, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.font = `bold ${Math.max(11, Math.round(15 * proj.scale))}px 'Segoe UI', Arial, sans-serif`;
-  ctx.fillStyle = "#ffffff";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  const icon = p.type === "shot" ? "+1⚪" : p.type === "giant" ? "❄️" : "⚡";
-  ctx.fillText(icon, 0, 1);
 
   ctx.restore();
 }
@@ -1242,196 +1054,128 @@ function draw() {
 
   ctx.save();
   if (shakeTimer > 0) {
-    const mag = 6 * (shakeTimer / 0.14);
+    const mag = 7 * (shakeTimer / 0.28);
     ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
   }
 
-  // Starry North Pole Sky
-  const horizonY = height * 0.27;
-  const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
-  skyGrad.addColorStop(0, "#081226");
-  skyGrad.addColorStop(1, "#183663");
+  // Winter Carnival Sky
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
+  skyGrad.addColorStop(0, "#09152b");
+  skyGrad.addColorStop(0.55, "#15325b");
+  skyGrad.addColorStop(1, "#224a80");
   ctx.fillStyle = skyGrad;
-  ctx.fillRect(0, 0, width, horizonY);
+  ctx.fillRect(0, 0, width, height);
 
-  // Distant snowy hills along horizon
-  ctx.fillStyle = "#cfe8fc";
+  // Festive Bunting String Lights across top
+  ctx.strokeStyle = "rgba(255,255,255,0.25)";
+  ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(0, horizonY);
-  ctx.quadraticCurveTo(width * 0.25, horizonY - 26, width * 0.5, horizonY);
-  ctx.quadraticCurveTo(width * 0.78, horizonY - 22, width, horizonY);
-  ctx.lineTo(width, height);
-  ctx.lineTo(0, height);
-  ctx.closePath();
-  ctx.fill();
-
-  // Perspective Snow Alley Floor going straight into the screen!
-  const floorGrad = ctx.createLinearGradient(0, horizonY, 0, height);
-  floorGrad.addColorStop(0, "#bbdefb");
-  floorGrad.addColorStop(1, "#f0f8ff");
-  ctx.fillStyle = floorGrad;
-  ctx.fillRect(0, horizonY, width, height - horizonY);
-
-  // Candy-cane lane guide rails converging toward center horizon
-  const nearLeft = project3D(-145, 0, 0);
-  const farLeft = project3D(-145, 0, 1.0);
-  const nearRight = project3D(145, 0, 0);
-  const farRight = project3D(145, 0, 1.0);
-
-  ctx.strokeStyle = "rgba(229, 57, 53, 0.35)";
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.moveTo(nearLeft.sx, nearLeft.floorY);
-  ctx.lineTo(farLeft.sx, farLeft.floorY);
-  ctx.moveTo(nearRight.sx, nearRight.floorY);
-  ctx.lineTo(farRight.sx, farRight.floorY);
+  ctx.moveTo(0, 56);
+  ctx.quadraticCurveTo(width * 0.5, 78, width, 56);
   ctx.stroke();
 
-  // Subtle depth grid lines across the lane
-  ctx.strokeStyle = "rgba(144, 202, 249, 0.45)";
-  ctx.lineWidth = 1.5;
-  [0.2, 0.4, 0.6, 0.8].forEach(zLine => {
-    const l = project3D(-145, 0, zLine);
-    const r = project3D(145, 0, zLine);
+  const bulbColors = ["#ff5252", "#ffd54f", "#69f0ae", "#40c4ff"];
+  for (let i = 1; i <= 9; i++) {
+    const t = i / 10;
+    const bx = width * t;
+    const by = 56 + 4 * t * (1 - t) * 22;
+    ctx.fillStyle = bulbColors[i % bulbColors.length];
     ctx.beginPath();
-    ctx.moveTo(l.sx, l.floorY);
-    ctx.lineTo(r.sx, r.floorY);
-    ctx.stroke();
-  });
+    ctx.arc(bx, by + 4, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   // Wind indicator on Hard
   if (windAccel !== 0 && gameState === "playing") {
-    ctx.fillStyle = "rgba(13, 27, 51, 0.72)";
+    ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
     ctx.beginPath();
-    ctx.roundRect(width / 2 - 74, 54, 148, 25, 12);
+    ctx.roundRect(width / 2 - 74, 74, 148, 25, 12);
     ctx.fill();
     ctx.font = "bold 12px 'Segoe UI', Arial, sans-serif";
     ctx.fillStyle = "#bae6fd";
     ctx.textAlign = "center";
-    ctx.fillText(windAccel > 0 ? "💨 WIND: RIGHT ➡" : "⬅ WIND: LEFT 💨", width / 2, 71);
+    ctx.fillText(windAccel > 0 ? "💨 WIND: RIGHT ➡" : "⬅ WIND: LEFT 💨", width / 2, 91);
   }
 
   // Falling snow
-  ctx.fillStyle = "rgba(255, 255, 255, 0.8)";
+  ctx.fillStyle = "rgba(255, 255, 255, 0.78)";
   snowflakes.forEach(f => {
     ctx.beginPath();
     ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
     ctx.fill();
   });
 
-  // Painter's Algorithm: draw furthest objects first (largest wz -> smallest wz)
-  const renderables = [];
-  towers.forEach(t => renderables.push({ wz: t.wz, kind: "tower", obj: t }));
-  powerups.forEach(p => {
-    if (!p.collected) renderables.push({ wz: p.wz, kind: "powerup", obj: p });
-  });
-  snowballs.forEach(s => renderables.push({ wz: s.wz, kind: "snowball", obj: s }));
-
-  renderables.sort((a, b) => b.wz - a.wz);
-
-  renderables.forEach(item => {
-    if (item.kind === "tower") {
-      drawTower3D(item.obj);
-    } else if (item.kind === "powerup") {
-      drawPowerupOrb3D(item.obj);
-    } else if (item.kind === "snowball") {
-      const s = item.obj;
-      s.trail.forEach((pt, idx) => {
-        const tp = project3D(pt.wx, pt.wy, pt.wz);
-        ctx.globalAlpha = ((idx + 1) / (s.trail.length + 1)) * 0.4;
-        ctx.fillStyle = "#ffffff";
-        ctx.beginPath();
-        ctx.arc(tp.sx, tp.sy, s.r * tp.scale * 0.7, 0, Math.PI * 2);
-        ctx.fill();
-      });
-      ctx.globalAlpha = 1;
-
-      const sp = project3D(s.wx, s.wy, s.wz);
-      const sr = Math.max(4, s.r * sp.scale);
-      ctx.fillStyle = s.heavy > 1 ? "#b3e5fc" : "#ffffff";
-      ctx.beginPath();
-      ctx.arc(sp.sx, sp.sy, sr, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = s.heavy > 1 ? "#0288d1" : "#64b5f6";
-      ctx.lineWidth = Math.max(1.5, 2.5 * sp.scale);
-      ctx.stroke();
-    }
+  // 3 Carnival Target Rails
+  [0, 1, 2].forEach(laneIdx => {
+    const ly = getLaneY(laneIdx) + 22;
+    ctx.fillStyle = "#3e2723";
+    ctx.fillRect(0, ly, width, 8);
+    ctx.fillStyle = "#c62828";
+    ctx.fillRect(0, ly + 8, width, 5);
   });
 
-  // Foreground Slingshot Launcher (centered at bottom)
-  const origin = getSlingOrigin();
-  ctx.fillStyle = "#5d4037";
-  ctx.fillRect(origin.x - 8, origin.y + 12, 16, height - (origin.y + 12));
+  // Draw targets (back lane first)
+  targets.slice().sort((a, b) => a.lane - b.lane).forEach(drawTarget);
 
-  // Slingshot Y-arms
-  ctx.strokeStyle = "#795548";
-  ctx.lineWidth = 10;
-  ctx.lineCap = "round";
+  // Foreground snow counter
+  ctx.fillStyle = "#e3f2fd";
   ctx.beginPath();
-  ctx.moveTo(origin.x - 34, origin.y - 14);
-  ctx.lineTo(origin.x, origin.y + 16);
-  ctx.lineTo(origin.x + 34, origin.y - 14);
-  ctx.stroke();
+  ctx.ellipse(width * 0.5, height + 20, width * 0.72, 130, 0, Math.PI, 0);
+  ctx.fill();
 
-  if (isDragging && gameState === "playing") {
-    const { vx, vy, vz, powerRatio } = get3DLaunchVelocity(origin, dragPoint);
-    const maxPull = 135;
-    const dx = Math.max(-maxPull, Math.min(maxPull, dragPoint.x - origin.x));
-    const dy = Math.max(0, Math.min(maxPull, dragPoint.y - origin.y));
-    const ballX = origin.x + dx;
-    const ballY = origin.y + dy;
+  // Trajectory preview while aiming
+  const launcher = getLauncherPos();
+  if (isAiming && gameState === "playing") {
+    const pullDist = Math.hypot(pointerPos.x - dragStart.x, pointerPos.y - dragStart.y);
+    const aimX = (pullDist > 26 && pointerPos.y > dragStart.y + 12)
+      ? launcher.x - (pointerPos.x - dragStart.x) * 2.2
+      : pointerPos.x;
+    const aimY = (pullDist > 26 && pointerPos.y > dragStart.y + 12)
+      ? launcher.y - (pointerPos.y - dragStart.y) * 2.4
+      : pointerPos.y;
 
-    // Elastic bands
-    ctx.strokeStyle = "#e53935";
-    ctx.lineWidth = 4.5;
-    ctx.beginPath();
-    ctx.moveTo(origin.x - 34, origin.y - 14);
-    ctx.lineTo(ballX, ballY);
-    ctx.lineTo(origin.x + 34, origin.y - 14);
-    ctx.stroke();
-
-    // 3D Trajectory preview dots projected down the lane!
-    if (powerRatio >= 0.14) {
-      ctx.fillStyle = "rgba(255, 193, 7, 0.92)";
-      for (let step = 1; step <= 11; step++) {
-        const t = step * 0.065;
-        const px = vx * t + 0.5 * windAccel * t * t;
-        const py = 28 + vy * t - 0.5 * 520 * t * t;
-        const pz = 0.02 + vz * t;
-        if (py < 0 || pz > 1.0) break;
-        const proj = project3D(px, py, pz);
-        ctx.beginPath();
-        ctx.arc(proj.sx, proj.sy, Math.max(2.5, 6.5 * proj.scale), 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-
-    // Snowball in pouch
-    const r = activePowerup === "giant" ? 23 : 16;
-    ctx.fillStyle = activePowerup === "giant" ? "#b3e5fc" : "#ffffff";
-    ctx.beginPath();
-    ctx.arc(ballX, ballY, r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = "#1e88e5";
-    ctx.lineWidth = 2.5;
-    ctx.stroke();
-  } else if (shotsLeft > 0 && gameState === "playing" && stageClearTimer === 0) {
-    const r = activePowerup === "giant" ? 23 : 16;
-    ctx.fillStyle = activePowerup === "giant" ? "#b3e5fc" : "#ffffff";
-    ctx.beginPath();
-    ctx.arc(origin.x, origin.y, r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = "#1e88e5";
-    ctx.lineWidth = 2.5;
-    ctx.stroke();
-
-    if (stage === 1 && shotsLeft >= 2 && snowballs.length === 0) {
-      ctx.font = "bold 13px 'Segoe UI', Arial, sans-serif";
-      ctx.fillStyle = "#1b263b";
-      ctx.textAlign = "center";
-      ctx.fillText("⬇ Pull down & aim at the tower top!", origin.x, origin.y + 42);
+    const { vx, vy, gravity } = computeLaunchVelocity(aimX, aimY);
+    ctx.fillStyle = "rgba(255, 213, 79, 0.85)";
+    for (let step = 1; step <= 8; step++) {
+      const t = step * 0.045;
+      const px = launcher.x + vx * t + 0.5 * windAccel * t * t;
+      const py = launcher.y + vy * t + 0.5 * gravity * t * t;
+      ctx.beginPath();
+      ctx.arc(px, py, Math.max(2.5, 6 - step * 0.4), 0, Math.PI * 2);
+      ctx.fill();
     }
   }
+
+  // Launcher snowball ready on stand
+  if (reloadTimer <= 0 && gameState === "playing") {
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(launcher.x, launcher.y, 15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#90caf9";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+
+  // Active flying snowballs
+  snowballs.forEach(b => {
+    b.trail.forEach((pt, idx) => {
+      ctx.globalAlpha = (idx + 1) / (b.trail.length + 1) * 0.4;
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, b.r * 0.7, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#64b5f6";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  });
 
   // Particles
   particles.forEach(pt => {
@@ -1446,10 +1190,10 @@ function draw() {
   // Score popups
   popups.forEach(pop => {
     ctx.globalAlpha = Math.max(0, pop.life / pop.maxLife);
-    ctx.font = "bold 16px 'Segoe UI', Arial, sans-serif";
+    ctx.font = "bold 18px 'Segoe UI', Arial, sans-serif";
     ctx.textAlign = "center";
     ctx.fillStyle = pop.color;
-    ctx.strokeStyle = "rgba(0, 0, 0, 0.82)";
+    ctx.strokeStyle = "rgba(0, 0, 0, 0.78)";
     ctx.lineWidth = 4;
     ctx.strokeText(pop.text, pop.x, pop.y);
     ctx.fillText(pop.text, pop.x, pop.y);
