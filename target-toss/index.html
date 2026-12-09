@@ -277,7 +277,7 @@
   <div class="hud">
     <a class="hub-link" href="../">⬅ Hub</a>
     <div class="hud-pill">⭐ <span id="scoreVal">0</span></div>
-    <div class="hud-pill">🏔️ Lvl <span id="levelVal">1</span></div>
+    <div class="hud-pill">🏔️ Lvl <span id="levelVal">1</span>/10</div>
     <div class="hud-pill" id="hpHud">🧝❤️❤️ vs 😈❤️❤️</div>
     <button class="scout-btn" id="scoutBtn" title="Pan to Rival Elf">🔭 Rival</button>
     <button class="music-btn" id="musicToggleBtn" title="Toggle Music" aria-label="Toggle Music">🎵</button>
@@ -288,7 +288,7 @@
   <!-- Start Screen -->
   <div class="overlay" id="startOverlay">
     <h1>🎯 Elf Target Toss</h1>
-    <p>Choose your Elf and duel a random Rival Elf each level! Knock down their present shields and land 2 direct hits—shoot floating orbs for Explosive Rounds, Wind Gusts, Triple Splits, Shield Rows, and Hearts!</p>
+    <p>Choose your Elf and beat all 10 levels! Knock down the Rival Elf's present shields and land 2 direct hits—shoot floating orbs for Explosive Rounds, Wind Gusts, Triple Splits, Shield Rows, and Hearts!</p>
     <div class="best-pill" id="startBestText">🏆 Best Score (EASY): 0</div>
     <div class="legend">
       <span>💥 Explosive</span>
@@ -308,16 +308,16 @@
       <button class="diff-btn" data-diff="medium">Medium (Rival Power-Ups)</button>
       <button class="diff-btn" data-diff="hard">Hard (Rival Heals + Calibrates)</button>
     </div>
-    <button class="action-btn" id="startBtn">Start Duel</button>
+    <button class="action-btn" id="startBtn">Start 10-Level Duel</button>
     <a class="secondary-btn" href="../">⬅ Back to Trophy Hub</a>
   </div>
 
-  <!-- Game Over Screen -->
+  <!-- Game Over / Victory Screen -->
   <div class="overlay hidden" id="endOverlay">
     <h1 id="endTitle">Rival Elf Wins!</h1>
     <div class="new-best-badge hidden" id="newBestBadge">🎉 NEW PERSONAL BEST! 🎉</div>
     <div class="stars-display" id="starsDisplay">⭐⭐⭐</div>
-    <p id="endStats">Score: 0 • Level: 1 • Best: 0</p>
+    <p id="endStats">Score: 0 • Level: 1/10 • Best: 0</p>
     <div class="selector-label">Choose Your Elf</div>
     <div class="char-group">
       <button class="char-btn active" data-char="boy">🧝 Boy Elf</button>
@@ -337,13 +337,45 @@
 <script>
 const GAME_ID = "target-toss";
 const TROPHY_KEY = "target";
+const MAX_LEVELS = 10;
 const BEST_STORAGE_KEY = "targetTossBestScores";
 const CHAR_STORAGE_KEY = "targetTossPlayerChar";
 const MUSIC_MUTE_KEY = "elfGamesMusicMuted";
 
-if (typeof ElfProgress !== "undefined") {
-  ElfProgress.init(GAME_ID, TROPHY_KEY);
+function syncNfcTokenUnlock() {
+  const params = new URLSearchParams(window.location.search);
+  const token = (params.get("token") || "").trim().toLowerCase();
+  const matched = token === TROPHY_KEY || token === GAME_ID || token === "7";
+
+  if (typeof ElfProgress !== "undefined") {
+    ElfProgress.init(GAME_ID, TROPHY_KEY);
+    if (matched && typeof ElfProgress.unlock === "function") {
+      ElfProgress.unlock(GAME_ID, TROPHY_KEY);
+    }
+  }
+
+  if (matched) {
+    try {
+      const hubProgress = JSON.parse(localStorage.getItem("elfGamesProgress") || "{}");
+      if (!hubProgress.unlocked) hubProgress.unlocked = {};
+      if (!hubProgress.stars) hubProgress.stars = {};
+      hubProgress.unlocked[GAME_ID] = true;
+      hubProgress.unlocked[TROPHY_KEY] = true;
+      if (!hubProgress.stars[GAME_ID]) hubProgress.stars[GAME_ID] = 1;
+      localStorage.setItem("elfGamesProgress", JSON.stringify(hubProgress));
+
+      const unlockedList = JSON.parse(localStorage.getItem("elfGamesUnlocked") || "[]");
+      if (Array.isArray(unlockedList)) {
+        if (!unlockedList.includes(GAME_ID)) unlockedList.push(GAME_ID);
+        if (!unlockedList.includes(TROPHY_KEY)) unlockedList.push(TROPHY_KEY);
+        localStorage.setItem("elfGamesUnlocked", JSON.stringify(unlockedList));
+      }
+    } catch (e) {
+      // Ignore storage errors
+    }
+  }
 }
+syncNfcTokenUnlock();
 
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
@@ -578,11 +610,12 @@ const DIFFICULTIES = {
     playerHp: 3,
     aiScatter: 145,
     aiImprovePerTurn: 12,
-    playerShieldCount: 4, // 2 cols x 2 rows
-    enemyShieldCount: 2,  // 1 col x 2 rows
+    playerShieldCount: 4,
+    enemyShieldCount: 2,
     aiCanUsePowerups: false,
     aiCanUseHeart: false,
-    aiCalibratesFromLastShot: false
+    aiCalibratesFromLastShot: false,
+    aiObstacleClearance: 0.45
   },
   medium: {
     playerHp: 2,
@@ -592,17 +625,19 @@ const DIFFICULTIES = {
     enemyShieldCount: 4,
     aiCanUsePowerups: true,
     aiCanUseHeart: false,
-    aiCalibratesFromLastShot: false
+    aiCalibratesFromLastShot: false,
+    aiObstacleClearance: 0.80
   },
   hard: {
     playerHp: 2,
-    aiScatter: 38,
+    aiScatter: 32,
     aiImprovePerTurn: 20,
     playerShieldCount: 2,
     enemyShieldCount: 4,
     aiCanUsePowerups: true,
     aiCanUseHeart: true,
-    aiCalibratesFromLastShot: true
+    aiCalibratesFromLastShot: true,
+    aiObstacleClearance: 1.0
   }
 };
 
@@ -620,25 +655,23 @@ const MAX_SHIELD_ROWS = 3;
 const SHIELD_COLS = 2;
 
 let currentDiff = "easy";
-let playerChar = localStorage.getItem(CHAR_STORAGE_KEY) || "boy"; // "boy" | "girl"
+let playerChar = localStorage.getItem(CHAR_STORAGE_KEY) || "boy";
 let gameState = "start";
 let score = 0;
 let level = 1;
-let turn = "player"; // "player" | "player_flying" | "ai_thinking" | "ai_flying"
+let turn = "player";
 let aiThinkTimer = 0;
 let aiShotsFiredThisLevel = 0;
 
-// Player & Rival Power-up states
-let activePowerup = null;   // Player next shot: null | "explosive" | "triple"
-let aiActivePowerup = null; // Rival next shot: null | "explosive" | "triple"
-let enemyWindTrap = null;   // Wind vortex disrupting Rival's next shot
-let playerWindTrap = null;  // Wind vortex disrupting Player's next shot (when Rival hits Wind orb!)
+let activePowerup = null;
+let aiActivePowerup = null;
+let enemyWindTrap = null;
+let playerWindTrap = null;
 let shotsUntilNextPowerup = 2;
 
-// Faded last-shot arc + power/angle metadata (plus Hard AI last-shot memory)
 let lastShotArc = [];
-let lastShotMeta = null; // { deg, powerPct }
-let aiLastShot = null;   // { vx, vy, landX, targetX } for Hard AI calibration
+let lastShotMeta = null;
+let aiLastShot = null;
 
 let lastTime = 0;
 let shakeTimer = 0;
@@ -667,7 +700,6 @@ let particles = [];
 let popups = [];
 let snowflakes = [];
 
-// Slingshot aiming state
 let isAiming = false;
 let dragStart = null;
 let dragCurrent = null;
@@ -696,7 +728,7 @@ function refreshBestLabels() {
   const bestForDiff = bests[currentDiff] || 0;
   startBestText.textContent = `🏆 Best Score (${currentDiff.toUpperCase()}): ${bestForDiff}`;
   if (gameState === "gameover") {
-    endStats.textContent = `Score: ${score}  •  Level Reached: ${level}  •  Best (${currentDiff.toUpperCase()}): ${bestForDiff}`;
+    endStats.textContent = `Score: ${score}  •  Level: ${level}/${MAX_LEVELS}  •  Best (${currentDiff.toUpperCase()}): ${bestForDiff}`;
   }
 }
 
@@ -862,7 +894,6 @@ function buildShieldWall(side, count) {
 }
 
 function addOrRepairShieldLayer(side) {
-  // Fills missing lower slots first, or adds up to MAX_SHIELD_ROWS (3 rows) across 2 columns!
   const { cliffEdgeX, floorY, dir } = getShieldAnchor(side);
   const boxW = 30;
   const boxH = 34;
@@ -909,7 +940,7 @@ function setupLevel(lvl) {
   enemyWindTrap = null;
   playerWindTrap = null;
   aiLastShot = null;
-  shotsUntilNextPowerup = 2 + Math.floor(Math.random() * 2); // 2 or 3 shots
+  shotsUntilNextPowerup = 2 + Math.floor(Math.random() * 2);
   snowballs = [];
   lastShotArc = [];
   lastShotMeta = null;
@@ -924,12 +955,11 @@ function setupLevel(lvl) {
   powerupOrbs = [];
   blastRings = [];
 
-  // Combine close-range duels with progressively farther distance duels
   const isCloseSkirmish = lvl === 1 || lvl % 3 === 2;
   if (isCloseSkirmish) {
     worldWidth = Math.max(viewW * 1.18, viewW + 80);
   } else {
-    worldWidth = Math.min(viewW * 2.8, viewW * 1.65 + (lvl - 1) * 125);
+    worldWidth = Math.min(viewW * 2.85, viewW * 1.65 + (lvl - 1) * 130);
   }
   initBackdrop();
 
@@ -942,7 +972,6 @@ function setupLevel(lvl) {
   const rightTopY = height * (0.50 + Math.random() * 0.20);
   rightCliff = { x: rightX, w: rightW, topY: rightTopY };
 
-  // Keep player HP capped at starting maxHp
   const keepHp = playerElf && playerElf.hp > 0 ? Math.min(cfg.playerHp, playerElf.hp) : cfg.playerHp;
   playerElf = {
     x: leftCliff.x + 56,
@@ -954,7 +983,6 @@ function setupLevel(lvl) {
     hurtTimer: 0
   };
 
-  // Random Rival Elf (Boy or Girl) every level!
   const randomRivalGender = Math.random() < 0.5 ? "boy" : "girl";
   enemyElf = {
     x: rightCliff.x + rightW - 56,
@@ -967,11 +995,9 @@ function setupLevel(lvl) {
     knockedOut: false
   };
 
-  // Build Present Shields in front of each elf
   buildShieldWall("player", cfg.playerShieldCount);
   buildShieldWall("enemy", cfg.enemyShieldCount);
 
-  // Valley Terrain & Starting Power-Up Orbs
   const midX = (leftCliff.w + rightCliff.x) * 0.5;
   const layout = (lvl - 1) % 4;
 
@@ -1006,7 +1032,6 @@ function setupLevel(lvl) {
     spawnValleyPowerupOrb("triple");
   }
 
-  // Pan from Rival Elf back to Player Elf at start of level
   const maxCamX = Math.max(0, worldWidth - viewW);
   cameraX = maxCamX;
   cameraTargetX = 0;
@@ -1037,7 +1062,7 @@ function startGame() {
   requestAnimationFrame(gameLoop);
 }
 
-function endGame() {
+function endGame(wonAllLevels = false) {
   gameState = "gameover";
   isAiming = false;
   isPanningCamera = false;
@@ -1046,13 +1071,15 @@ function endGame() {
   refreshBestLabels();
 
   const starsEarned = typeof ElfProgress !== "undefined"
-    ? ElfProgress.awardStars(GAME_ID, score, [70, 160, 280])
-    : (score >= 280 ? 3 : score >= 160 ? 2 : 1);
+    ? ElfProgress.awardStars(GAME_ID, score, [120, 260, 420])
+    : (wonAllLevels || score >= 420 ? 3 : score >= 260 ? 2 : 1);
 
-  endTitle.textContent = "Rival Elf Wins!";
+  endTitle.textContent = wonAllLevels
+    ? "🏆 All 10 Levels Won!"
+    : "Rival Elf Wins!";
   newBestBadge.classList.toggle("hidden", !isNew || score === 0);
   starsDisplay.textContent = "⭐".repeat(starsEarned) + "☆".repeat(3 - starsEarned);
-  endStats.textContent = `Score: ${score}  •  Level Reached: ${level}  •  Best (${currentDiff.toUpperCase()}): ${best}`;
+  endStats.textContent = `Score: ${score}  •  Level: ${level}/${MAX_LEVELS}  •  Best (${currentDiff.toUpperCase()}): ${best}`;
   endOverlay.classList.remove("hidden");
 }
 
@@ -1136,11 +1163,9 @@ canvas.addEventListener("pointerup", () => {
       const pwr = activePowerup;
       activePowerup = null;
 
-      // Record power & angle for the faded last-shot line
       lastShotArc = [];
       lastShotMeta = { deg: vec.deg, powerPct: vec.powerPct };
 
-      // Check if Rival sent a Wind Gust trap to the Player!
       let windVx = 0;
       let windVy = 0;
       if (playerWindTrap) {
@@ -1152,7 +1177,6 @@ canvas.addEventListener("pointerup", () => {
         playerWindTrap = null;
       }
 
-      // Count shots toward next random power-up spawn (every 2 or 3 shots)
       shotsUntilNextPowerup--;
       if (shotsUntilNextPowerup <= 0) {
         const activeOrbs = powerupOrbs.filter(o => !o.collected).length;
@@ -1225,6 +1249,48 @@ function distToSegment(px, py, x1, y1, x2, y2) {
   return Math.hypot(px - (x1 + t * (x2 - x1)), py - (y1 + t * (y2 - y1)));
 }
 
+// Computes a ballistic flightTime for the Rival Elf that clears middle spires & top icicles
+function getClearEnemyFlightTime(startX, startY, targetX, targetY, gravity, clearanceRatio) {
+  let flightTime = Math.max(0.85, Math.min(1.95, Math.abs(targetX - startX) / 460));
+  if (obstacles.length === 0) return flightTime;
+
+  const dx = targetX - startX;
+  const dy = targetY - startY;
+
+  for (const obs of obstacles) {
+    const obsMidX = obs.x + obs.w * 0.5;
+    if (obsMidX <= Math.min(startX, targetX) || obsMidX >= Math.max(startX, targetX)) continue;
+
+    // Fractional time s in (0, 1) when projectile crosses obstacle X
+    const s = (obsMidX - startX) / dx;
+    const baseYAtObs = startY + dy * s;
+
+    if (obs.y > 0) {
+      // Bottom Ice Spire: must pass ABOVE obs.y with margin
+      const desiredY = obs.y - (16 + 34 * clearanceRatio);
+      const liftNeeded = baseYAtObs - desiredY; // positive means we need higher arc
+      if (liftNeeded > 0) {
+        const minT = Math.sqrt((2 * liftNeeded) / (gravity * s * (1 - s)));
+        flightTime = Math.max(flightTime, Math.min(2.65, minT));
+      }
+    } else {
+      // Top Hanging Icicle (obs.y === 0): must pass BELOW obs.h with margin
+      const desiredY = obs.h + (16 + 32 * clearanceRatio);
+      const dropNeeded = desiredY - baseYAtObs;
+      if (dropNeeded <= 0) {
+        // Straight line is already below icicle; keep arc flat so peak doesn't rise into icicle
+        const maxLiftAllowed = Math.max(12, desiredY - Math.min(startY, targetY));
+        const maxT = Math.sqrt((2 * maxLiftAllowed) / (gravity * s * (1 - s)));
+        flightTime = Math.min(flightTime, Math.max(0.55, maxT));
+      } else {
+        // Line is above icicle bottom: use fast line drive to dive under
+        flightTime = Math.min(flightTime, 0.62);
+      }
+    }
+  }
+  return flightTime;
+}
+
 function launchEnemySnowball() {
   const cfg = DIFFICULTIES[currentDiff];
   const gravity = 540;
@@ -1240,27 +1306,35 @@ function launchEnemySnowball() {
     targetY = frontShield.y;
   }
 
-  let vx, vy;
-  const flightTime = Math.max(0.85, Math.min(1.95, Math.abs(targetX - startX) / 460));
+  const flightTime = getClearEnemyFlightTime(
+    startX,
+    startY,
+    targetX,
+    targetY,
+    gravity,
+    cfg.aiObstacleClearance
+  );
 
-  // On Hard, the Rival Elf uses its previous shot telemetry to calibrate and walk shots right onto target!
+  let vx, vy;
   if (cfg.aiCalibratesFromLastShot && aiLastShot && aiShotsFiredThisLevel > 0) {
+    // Hard AI uses its previous shot landing error while maintaining obstacle-clearing arc height!
     const missErrorX = aiLastShot.targetX - aiLastShot.landX;
-    // Correct 75% of the previous horizontal miss plus tiny residual jitter
-    const velocityCorrection = (missErrorX * 0.78) / flightTime;
-    vx = aiLastShot.vx + velocityCorrection + (Math.random() - 0.5) * 18;
-    vy = aiLastShot.vy + (Math.random() - 0.5) * 14;
+    const prevT = aiLastShot.flightTime || flightTime;
+    const correctedEndX = aiLastShot.aimX + missErrorX * 0.85 + (Math.random() - 0.5) * 14;
+    const dx = correctedEndX - startX;
+    const dy = targetY - startY;
+    vx = dx / prevT;
+    vy = (dy - 0.5 * gravity * prevT * prevT) / prevT;
   } else {
-    let scatter = Math.max(16, cfg.aiScatter - aiShotsFiredThisLevel * cfg.aiImprovePerTurn);
+    let scatter = Math.max(14, cfg.aiScatter - aiShotsFiredThisLevel * cfg.aiImprovePerTurn);
     const aimX = targetX + (Math.random() - 0.5) * scatter * 2;
-    const aimY = targetY + (Math.random() - 0.5) * scatter * 0.7;
+    const aimY = targetY + (Math.random() - 0.5) * scatter * 0.45;
     const dx = aimX - startX;
     const dy = aimY - startY;
     vx = dx / flightTime;
     vy = (dy - 0.5 * gravity * flightTime * flightTime) / flightTime;
   }
 
-  // Apply Player's Wind Gust Trap if active in front of Rival!
   if (enemyWindTrap) {
     vx += enemyWindTrap.vx + (Math.random() - 0.5) * 95;
     vy += enemyWindTrap.vy;
@@ -1272,7 +1346,14 @@ function launchEnemySnowball() {
   }
 
   aiShotsFiredThisLevel++;
-  aiLastShot = { vx, vy, landX: targetX, targetX };
+  aiLastShot = {
+    vx,
+    vy,
+    flightTime,
+    aimX: startX + vx * flightTime,
+    landX: targetX,
+    targetX
+  };
 
   const aiPwr = aiActivePowerup;
   aiActivePowerup = null;
@@ -1373,12 +1454,19 @@ function damageEnemyElf(pts, label) {
 
   if (enemyElf.hp <= 0) {
     enemyElf.knockedOut = true;
-    levelClearTimer = 1.65;
+    levelClearTimer = 1.75;
     sfxLevelWin();
-    const clearBonus = 20 + level * 5;
-    score += clearBonus;
-    updateHud();
-    addPopup(enemyElf.x - 20, enemyElf.baseY - 105, `🏆 LEVEL ${level} WON! +${clearBonus}`, "#69f0ae");
+    if (level >= MAX_LEVELS) {
+      const grandBonus = 100 + playerElf.hp * 25;
+      score += grandBonus;
+      updateHud();
+      addPopup(enemyElf.x - 20, enemyElf.baseY - 108, `👑 FINAL VICTORY! +${grandBonus}`, "#ffd54f");
+    } else {
+      const clearBonus = 20 + level * 5;
+      score += clearBonus;
+      updateHud();
+      addPopup(enemyElf.x - 20, enemyElf.baseY - 105, `🏆 LEVEL ${level}/${MAX_LEVELS} WON! +${clearBonus}`, "#69f0ae");
+    }
   }
 }
 
@@ -1443,7 +1531,6 @@ function applyCollectedPowerup(collector, orb) {
       }
     }
   } else {
-    // Rival Elf collected the orb (Medium: all except Heart; Hard: all including Heart!)
     if (orb.type === "explosive") {
       sfxPowerup();
       aiActivePowerup = "explosive";
@@ -1495,7 +1582,6 @@ function update(dt) {
   if (enemyWindTrap) enemyWindTrap.phase += dt * 7;
   if (playerWindTrap) playerWindTrap.phase += dt * 7;
 
-  // Camera logic
   if (snowballs.length > 0) {
     const activeBall = snowballs[0];
     cameraTargetX = Math.max(0, Math.min(maxCamX, activeBall.x - viewW * 0.48));
@@ -1524,7 +1610,6 @@ function update(dt) {
     if (f.x > worldWidth) f.x -= worldWidth;
   });
 
-  // Float powerup orbs gently
   powerupOrbs.forEach(orb => {
     if (!orb.collected) {
       orb.phase += dt * 3.2;
@@ -1532,7 +1617,6 @@ function update(dt) {
     }
   });
 
-  // Update knocked shield boxes flying off cliff
   for (let i = shields.length - 1; i >= 0; i--) {
     const s = shields[i];
     if (s.knocked) {
@@ -1546,7 +1630,6 @@ function update(dt) {
     }
   }
 
-  // AI Rival Elf turn timer
   if (turn === "ai_thinking" && snowballs.length === 0 && levelClearTimer === 0) {
     aiThinkTimer -= dt;
     if (aiThinkTimer <= 0) {
@@ -1555,7 +1638,6 @@ function update(dt) {
     }
   }
 
-  // Update active snowballs
   for (let i = snowballs.length - 1; i >= 0; i--) {
     const b = snowballs[i];
     b.prevX = b.x;
@@ -1567,7 +1649,6 @@ function update(dt) {
     b.x += b.vx * dt;
     b.y += b.vy * dt;
 
-    // 1. Collect floating Power-Up Orbs (Player always; Rival on Medium/Hard per rules)
     for (const orb of powerupOrbs) {
       if (orb.collected) continue;
       if (b.owner === "enemy") {
@@ -1580,7 +1661,6 @@ function update(dt) {
       }
     }
 
-    // 2. Candy-Cane Bounce Pads
     for (const pad of bouncePads) {
       if (
         b.x + b.r > pad.x &&
@@ -1599,7 +1679,6 @@ function update(dt) {
       }
     }
 
-    // 3. Present Shield Boxes
     let hitHandled = false;
     for (const s of shields) {
       if (s.knocked || s.owner === b.owner) continue;
@@ -1623,7 +1702,6 @@ function update(dt) {
     }
     if (hitHandled) continue;
 
-    // 4. Direct Hit against Rival Elf or Player Elf
     if (b.owner === "player" && enemyElf && !enemyElf.knockedOut) {
       const eCenterY = enemyElf.baseY - 32;
       const dist = distToSegment(enemyElf.x, eCenterY, b.prevX, b.prevY, b.x, b.y);
@@ -1652,7 +1730,6 @@ function update(dt) {
       }
     }
 
-    // 5. Ice Obstacles, Cliffs, or Valley River
     let crashed = false;
     for (const obs of obstacles) {
       if (
@@ -1685,10 +1762,9 @@ function update(dt) {
     }
   }
 
-  // Turn transition once all snowballs finish flying
   if (snowballs.length === 0 && levelClearTimer === 0) {
     if (playerElf && playerElf.hp <= 0) {
-      endGame();
+      endGame(false);
       return;
     }
     if (turn === "player_flying") {
@@ -1699,7 +1775,6 @@ function update(dt) {
     }
   }
 
-  // Blast rings, particles & popups
   for (let i = blastRings.length - 1; i >= 0; i--) {
     const br = blastRings[i];
     br.life -= dt;
@@ -1723,10 +1798,13 @@ function update(dt) {
     if (pop.life <= 0) popups.splice(i, 1);
   }
 
-  // Advance to next level after defeating Rival Elf
   if (levelClearTimer > 0) {
     levelClearTimer -= dt;
     if (levelClearTimer <= 0) {
+      if (level >= MAX_LEVELS) {
+        endGame(true);
+        return;
+      }
       level++;
       setupLevel(level);
     }
@@ -1745,14 +1823,12 @@ function drawElfCharacter(elf, isPlayer) {
     ctx.translate(Math.sin(elf.hurtTimer * 45) * 4, 0);
   }
 
-  // Boots
   ctx.fillStyle = isGirl ? "#b71c1c" : "#3e2723";
   ctx.beginPath();
   ctx.roundRect(-11, -8, 10, 8, 3);
   ctx.roundRect(2, -8, 10, 8, 3);
   ctx.fill();
 
-  // Striped stockings for Girl Elf
   if (isGirl) {
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(-8, -14, 5, 6);
@@ -1762,7 +1838,6 @@ function drawElfCharacter(elf, isPlayer) {
     ctx.fillRect(4, -12, 5, 2);
   }
 
-  // Tunic / Dress
   ctx.fillStyle = isPlayer ? "#2e7d32" : "#ad1457";
   if (isGirl) {
     ctx.beginPath();
@@ -1780,13 +1855,11 @@ function drawElfCharacter(elf, isPlayer) {
     ctx.fill();
   }
 
-  // Belt
   ctx.fillStyle = "#1b263b";
   ctx.fillRect(-11, -22, 22, 4);
   ctx.fillStyle = "#ffd54f";
   ctx.fillRect(-3, -23, 6, 6);
 
-  // Braided Pigtails + Bows if Girl Elf
   if (isGirl) {
     ctx.fillStyle = "#6d4c41";
     ctx.beginPath();
@@ -1799,7 +1872,6 @@ function drawElfCharacter(elf, isPlayer) {
     ctx.fill();
   }
 
-  // Head
   ctx.fillStyle = "#ffcc80";
   ctx.beginPath();
   ctx.arc(0, -42, 11, 0, Math.PI * 2);
@@ -1812,13 +1884,11 @@ function drawElfCharacter(elf, isPlayer) {
     ctx.fill();
   }
 
-  // Eye
   ctx.fillStyle = "#1b263b";
   ctx.beginPath();
   ctx.arc(5, -43, 2, 0, Math.PI * 2);
   ctx.fill();
 
-  // Pointy Elf Hat
   ctx.fillStyle = isPlayer ? "#e53935" : "#4a148c";
   ctx.beginPath();
   ctx.moveTo(-12, -49);
@@ -1833,7 +1903,6 @@ function drawElfCharacter(elf, isPlayer) {
   ctx.arc(-4, -68, 3.5, 0, Math.PI * 2);
   ctx.fill();
 
-  // Throwing arm
   ctx.strokeStyle = isPlayer ? "#43a047" : "#c2185b";
   ctx.lineWidth = 6;
   ctx.lineCap = "round";
@@ -1850,7 +1919,6 @@ function drawElfCharacter(elf, isPlayer) {
 
   ctx.restore();
 
-  // Floating Hearts above each elf
   if (!elf.knockedOut) {
     ctx.font = "14px 'Segoe UI', Arial, sans-serif";
     ctx.textAlign = "center";
@@ -1888,7 +1956,6 @@ function draw() {
     ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
   }
 
-  // Sky Gradient
   const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
   skyGrad.addColorStop(0, "#081226");
   skyGrad.addColorStop(0.55, "#15325b");
@@ -1896,7 +1963,6 @@ function draw() {
   ctx.fillStyle = skyGrad;
   ctx.fillRect(0, 0, viewW, height);
 
-  // Parallax Distant Mountain Peaks across valley
   ctx.fillStyle = "#193b6b";
   ctx.beginPath();
   ctx.moveTo(0, height * 0.64);
@@ -1910,17 +1976,14 @@ function draw() {
   ctx.closePath();
   ctx.fill();
 
-  // Translate into valley world space
   ctx.save();
   ctx.translate(-cameraX, 0);
 
-  // Valley River at bottom
   ctx.fillStyle = "#4fc3f7";
   ctx.fillRect(0, height - 34, worldWidth, 34);
   ctx.fillStyle = "rgba(255, 255, 255, 0.35)";
   ctx.fillRect(0, height - 34, worldWidth, 5);
 
-  // Falling snow
   ctx.fillStyle = "rgba(255, 255, 255, 0.78)";
   snowflakes.forEach(f => {
     ctx.beginPath();
@@ -1928,7 +1991,6 @@ function draw() {
     ctx.fill();
   });
 
-  // Obstacles
   obstacles.forEach(obs => {
     const iceGrad = ctx.createLinearGradient(obs.x, obs.y, obs.x + obs.w, obs.y);
     iceGrad.addColorStop(0, "#81d4fa");
@@ -1943,7 +2005,6 @@ function draw() {
     ctx.stroke();
   });
 
-  // Candy-Cane Bounce Pads
   bouncePads.forEach(pad => {
     ctx.fillStyle = "#e53935";
     ctx.beginPath();
@@ -1958,7 +2019,6 @@ function draw() {
     ctx.stroke();
   });
 
-  // Floating Power-Up Orbs
   powerupOrbs.forEach(orb => {
     if (orb.collected) return;
     const glow = orb.type === "explosive"
@@ -2006,7 +2066,6 @@ function draw() {
     ctx.restore();
   });
 
-  // Left Cliff (Player Elf Side)
   ctx.fillStyle = "#37474f";
   ctx.beginPath();
   ctx.moveTo(0, leftCliff.topY);
@@ -2020,7 +2079,6 @@ function draw() {
   ctx.roundRect(-6, leftCliff.topY - 4, leftCliff.w + 10, 14, 6);
   ctx.fill();
 
-  // Right Cliff (Rival Elf Side)
   ctx.fillStyle = "#37474f";
   ctx.beginPath();
   ctx.moveTo(rightCliff.x, rightCliff.topY);
@@ -2034,7 +2092,6 @@ function draw() {
   ctx.roundRect(rightCliff.x - 4, rightCliff.topY - 4, rightCliff.w + 10, 14, 6);
   ctx.fill();
 
-  // Present Shield Boxes
   shields.forEach(s => {
     ctx.save();
     ctx.translate(s.x, s.y);
@@ -2054,7 +2111,6 @@ function draw() {
     ctx.restore();
   });
 
-  // Faded Ghost Trajectory + Power/Angle Readout from Previous Player Shot
   if (lastShotArc.length > 2 && snowballs.length === 0 && gameState === "playing") {
     ctx.fillStyle = "rgba(255, 255, 255, 0.24)";
     let peakPt = lastShotArc[0];
@@ -2073,15 +2129,12 @@ function draw() {
     }
   }
 
-  // Draw Both Elves
   drawElfCharacter(playerElf, true);
   drawElfCharacter(enemyElf, false);
 
-  // Swirling Wind Gust Vortices if active
   if (enemyElf && !enemyElf.knockedOut) drawWindVortex(enemyWindTrap);
   if (playerElf && playerElf.hp > 0) drawWindVortex(playerWindTrap);
 
-  // Aiming trajectory preview & power/angle badge
   const handX = playerElf.x + 12;
   const handY = playerElf.baseY - 40;
   if (isAiming && gameState === "playing") {
@@ -2126,7 +2179,6 @@ function draw() {
     }
   }
 
-  // Active Snowballs
   snowballs.forEach(b => {
     b.trail.slice(-10).forEach((pt, idx) => {
       ctx.globalAlpha = ((idx + 1) / 11) * 0.45;
@@ -2146,7 +2198,6 @@ function draw() {
     ctx.stroke();
   });
 
-  // Explosive Blast Rings
   blastRings.forEach(br => {
     ctx.save();
     ctx.globalAlpha = Math.max(0, br.life / br.maxLife) * 0.85;
@@ -2158,7 +2209,6 @@ function draw() {
     ctx.restore();
   });
 
-  // Particles
   particles.forEach(pt => {
     ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
     ctx.fillStyle = pt.color;
@@ -2168,7 +2218,6 @@ function draw() {
   });
   ctx.globalAlpha = 1;
 
-  // Score Popups
   popups.forEach(pop => {
     ctx.globalAlpha = Math.max(0, pop.life / pop.maxLife);
     ctx.font = "bold 16px 'Segoe UI', Arial, sans-serif";
@@ -2181,9 +2230,8 @@ function draw() {
   });
   ctx.globalAlpha = 1;
 
-  ctx.restore(); // End camera transform
+  ctx.restore();
 
-  // Turn Status Banner & Off-screen Rival Distance Badge
   if (gameState === "playing") {
     const pIcon = playerChar === "girl" ? "🧝‍♀️" : "🧝";
     const eIcon = enemyElf && enemyElf.gender === "girl" ? "🧝‍♀️" : "😈";
