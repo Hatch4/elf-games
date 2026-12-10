@@ -1,0 +1,1668 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Gingerbread Smash — Elf Games</title>
+  <style>
+    :root {
+      --bg-night: #0b192c;
+      --panel: #132944;
+      --gold: #ffd166;
+      --red: #ef476f;
+      --green: #06d6a0;
+      --text: #f8f9fa;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-night);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      touch-action: none;
+      overscroll-behavior: none;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    header {
+      width: 100%;
+      max-width: 540px;
+      padding: 10px 14px 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 5;
+    }
+
+    .nav-btn {
+      background: rgba(255, 255, 255, 0.12);
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .nav-btn.off {
+      opacity: 0.45;
+    }
+
+    .audio-group {
+      display: flex;
+      gap: 6px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.08rem;
+      color: var(--gold);
+      letter-spacing: 0.4px;
+      text-shadow: 0 2px 8px rgba(255, 209, 102, 0.35);
+    }
+
+    .hud {
+      width: 100%;
+      max-width: 540px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      padding: 4px 14px 8px;
+      z-index: 5;
+    }
+
+    .stat-box {
+      background: var(--panel);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 10px;
+      padding: 5px 6px;
+      text-align: center;
+    }
+
+    .stat-label {
+      font-size: 0.64rem;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      opacity: 0.75;
+    }
+
+    .stat-val {
+      font-size: 1.02rem;
+      font-weight: 800;
+      margin-top: 1px;
+    }
+
+    #canvas-wrap {
+      position: relative;
+      width: 100%;
+      max-width: 540px;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 12px 12px;
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      border-radius: 18px;
+      border: 2px solid rgba(255, 209, 102, 0.28);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+      background: #dbeafe;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    /* Bottom Gunner Weapon Bar */
+    .weapon-dock {
+      position: absolute;
+      bottom: 22px;
+      left: 24px;
+      right: 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      z-index: 6;
+    }
+
+    .gun-badge {
+      background: rgba(11, 25, 44, 0.84);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 12px;
+      padding: 7px 11px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: #e2e8f0;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+    }
+
+    .gun-badge strong {
+      color: var(--gold);
+      display: block;
+      font-size: 0.82rem;
+    }
+
+    .bomb-btn {
+      pointer-events: auto;
+      position: relative;
+      overflow: hidden;
+      background: rgba(16, 36, 62, 0.9);
+      color: #94a3b8;
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      border-radius: 14px;
+      padding: 9px 14px;
+      font-size: 0.84rem;
+      font-weight: 800;
+      cursor: pointer;
+      min-width: 156px;
+      text-align: center;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+      transition: transform 0.1s ease, border-color 0.2s ease;
+    }
+
+    .bomb-btn.ready {
+      background: linear-gradient(135deg, #ef476f, #d62828);
+      color: #ffffff;
+      border-color: var(--gold);
+      box-shadow: 0 0 18px rgba(239, 71, 111, 0.65);
+    }
+
+    .bomb-btn.armed {
+      background: linear-gradient(135deg, #ffd166, #f77f00);
+      color: #1f130c;
+      border-color: #ffffff;
+      box-shadow: 0 0 22px rgba(255, 209, 102, 0.9);
+      transform: scale(1.04);
+    }
+
+    .bomb-btn:active {
+      transform: scale(0.95);
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 12px;
+      background: rgba(8, 19, 38, 0.95);
+      border: 2px solid var(--gold);
+      border-radius: 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px 18px;
+      text-align: center;
+      z-index: 15;
+      overflow-y: auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .overlay h2 {
+      margin: 0 0 6px;
+      font-size: 1.52rem;
+      color: var(--gold);
+    }
+
+    .overlay p {
+      margin: 2px 0 10px;
+      font-size: 0.87rem;
+      line-height: 1.38;
+      color: #dbe7f3;
+      max-width: 360px;
+    }
+
+    .controls-card {
+      width: 100%;
+      max-width: 355px;
+      background: rgba(255, 209, 102, 0.1);
+      border: 1px solid rgba(255, 209, 102, 0.35);
+      border-radius: 12px;
+      padding: 8px 10px;
+      margin-bottom: 10px;
+      font-size: 0.78rem;
+      line-height: 1.42;
+      color: #f8f9fa;
+      text-align: left;
+    }
+
+    .controls-card strong {
+      color: var(--gold);
+    }
+
+    .legend-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+      width: 100%;
+      max-width: 355px;
+      margin-bottom: 12px;
+      font-size: 0.77rem;
+    }
+
+    .legend-item {
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      padding: 7px 8px;
+      text-align: left;
+    }
+
+    .diff-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .diff-btn {
+      background: var(--panel);
+      color: var(--text);
+      border: 2px solid rgba(255, 255, 255, 0.22);
+      border-radius: 10px;
+      padding: 7px 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .diff-btn.active {
+      border-color: var(--gold);
+      background: rgba(255, 209, 102, 0.2);
+      color: var(--gold);
+    }
+
+    .btn-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      width: 100%;
+      max-width: 260px;
+      align-items: center;
+    }
+
+    .play-btn {
+      width: 100%;
+      background: linear-gradient(135deg, var(--green), #04a77d);
+      color: #062119;
+      border: none;
+      border-radius: 14px;
+      padding: 12px 24px;
+      font-size: 1.08rem;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(6, 214, 160, 0.35);
+    }
+
+    .play-btn:active {
+      transform: scale(0.97);
+    }
+
+    .hub-return-btn {
+      width: 100%;
+      display: inline-block;
+      background: rgba(255, 209, 102, 0.16);
+      color: var(--gold);
+      border: 2px solid var(--gold);
+      border-radius: 14px;
+      padding: 10px 20px;
+      font-size: 0.98rem;
+      font-weight: 800;
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .hub-return-btn:active {
+      background: rgba(255, 209, 102, 0.3);
+      transform: scale(0.97);
+    }
+
+    .stars-display {
+      font-size: 1.9rem;
+      letter-spacing: 6px;
+      margin: 4px 0;
+    }
+
+    .star-goal-note {
+      font-size: 0.78rem;
+      color: #ffd166;
+      margin-bottom: 10px;
+      opacity: 0.92;
+    }
+
+    .badge-toast {
+      background: rgba(255, 209, 102, 0.16);
+      border: 1px solid var(--gold);
+      color: var(--gold);
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <a href="../index.html" class="nav-btn">← Trophy Hub</a>
+    <h1>🚁 GINGERBREAD SMASH</h1>
+    <div class="audio-group">
+      <button id="music-btn" class="nav-btn" aria-label="Toggle Music">🎵</button>
+      <button id="sfx-btn" class="nav-btn" aria-label="Toggle SFX">🔊</button>
+    </div>
+  </header>
+
+  <div class="hud">
+    <div class="stat-box">
+      <div class="stat-label">Smashed</div>
+      <div class="stat-val" id="smashed-val">0</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">Score</div>
+      <div class="stat-val" id="score-val">0</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">Village</div>
+      <div class="stat-val" id="hp-val">❤️❤️❤️❤️❤️</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">Best</div>
+      <div class="stat-val" id="best-val">0</div>
+    </div>
+  </div>
+
+  <div id="canvas-wrap">
+    <canvas id="gameCanvas" width="460" height="640"></canvas>
+
+    <!-- Bottom Gunner Controls -->
+    <div id="weapon-dock" class="weapon-dock hidden">
+      <div class="gun-badge">
+        <strong>🍬 CANDY CANE MG</strong>
+        Lead shots • 3 hits to smash
+      </div>
+      <button id="gumdrop-btn" class="bomb-btn" type="button">💣 GUMDROP (8.0s)</button>
+    </div>
+
+    <!-- Start Screen -->
+    <div id="start-overlay" class="overlay">
+      <div id="nfc-toast" class="badge-toast hidden">🚁 NFC Elf Copter Trophy Unlocked!</div>
+      <h2>Elf Copter Gunner Cam</h2>
+      <p>Dive through the Elf Copter into the belly turret! Smash <strong>15 / 35 / 60 Burnt Gingerbread Men</strong> for all 3 stars.</p>
+
+      <div class="controls-card">
+        <div>🍬 <strong>Candy Cane Machine Gun:</strong> Tap or hold ahead of moving runners—shots take time to fall, and burnt men take <strong>3 hits</strong>!</div>
+        <div style="margin-top: 4px;">💣 <strong>Explosive Gumdrop Mortar:</strong> Tap the bottom button when charged, then tap the snow to lob a high-explosive blast!</div>
+      </div>
+
+      <div class="legend-grid">
+        <div class="legend-item">🔥 <strong>Burnt Men (3 HP):</strong> Lead your aim and smash them!</div>
+        <div class="legend-item">🍪 <strong>Sweet Villagers:</strong> Protect them—don't hit them!</div>
+      </div>
+
+      <div class="diff-row">
+        <button class="diff-btn" data-diff="easy">Easy</button>
+        <button class="diff-btn active" data-diff="medium">Medium</button>
+        <button class="diff-btn" data-diff="hard">Hard</button>
+      </div>
+      <div class="btn-stack">
+        <button id="start-btn" class="play-btn">Dive Into Gunner Cam!</button>
+      </div>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div id="gameover-overlay" class="overlay hidden">
+      <h2>Bakery Overrun!</h2>
+      <div id="earned-stars" class="stars-display">⭐☆☆</div>
+      <p id="final-stats">Burnt Smashed: 0 • Final Score: 0</p>
+      <div class="star-goal-note">⭐ 15 Smashed • ⭐⭐ 35 Smashed • ⭐⭐⭐ 60 Smashed</div>
+      <div class="stat-label" style="margin-bottom: 6px;">Select Difficulty &amp; Retry</div>
+      <div class="diff-row">
+        <button class="diff-btn" data-diff="easy">Easy</button>
+        <button class="diff-btn active" data-diff="medium">Medium</button>
+        <button class="diff-btn" data-diff="hard">Hard</button>
+      </div>
+      <div class="btn-stack">
+        <button id="retry-btn" class="play-btn">Patrol Again</button>
+        <a href="../index.html" class="hub-return-btn">🏆 Return to Trophy Hub</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="../shared/progress.js"></script>
+  <script>
+    (() => {
+      const GAME_ID = 'gingerbread-smash';
+      const EXPECTED_TOKEN = 'gingerbread';
+      const BEST_KEY = 'elf_gingerbread_smash_best';
+      const SMASH_STAR_THRESHOLDS = [15, 35, 60];
+
+      // --- Shared ElfProgress Integration ---
+      const params = new URLSearchParams(window.location.search);
+      const scannedToken = (params.get('token') || '').toLowerCase().trim();
+
+      if (window.ElfProgress && typeof ElfProgress.init === 'function') {
+        ElfProgress.init(GAME_ID, EXPECTED_TOKEN);
+      }
+
+      if (scannedToken === EXPECTED_TOKEN) {
+        document.getElementById('nfc-toast').classList.remove('hidden');
+      }
+
+      let bestScore = 0;
+      try {
+        bestScore = parseInt(localStorage.getItem(BEST_KEY) || '0', 10) || 0;
+      } catch (e) {}
+      document.getElementById('best-val').textContent = bestScore;
+
+      function saveBestScore(val) {
+        try {
+          localStorage.setItem(BEST_KEY, String(val));
+        } catch (e) {}
+      }
+
+      // --- iPhone Safari Double-Tap & Pinch Zoom Prevention ---
+      let lastTouchEnd = 0;
+      document.addEventListener('touchend', (e) => {
+        const now = Date.now();
+        if (now - lastTouchEnd <= 350) {
+          e.preventDefault();
+        }
+        lastTouchEnd = now;
+      }, { passive: false });
+
+      document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
+      document.addEventListener('gesturechange', (e) => e.preventDefault(), { passive: false });
+
+      // --- Web Audio SFX + Chiptune "We Wish You a Merry Christmas" ---
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      let audioCtx = null;
+      let sfxEnabled = true;
+      let musicEnabled = true;
+      let musicTimer = null;
+      let stepIdx = 0;
+
+      function ensureAudio() {
+        if (!audioCtx) audioCtx = new AudioCtx();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+      }
+
+      function playTone(freq, type = 'sine', dur = 0.1, gainVal = 0.14, delay = 0, slideTo = null) {
+        if (!sfxEnabled) return;
+        ensureAudio();
+        const now = audioCtx.currentTime + delay;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (slideTo) {
+          osc.frequency.exponentialRampToValueAtTime(slideTo, now + dur);
+        }
+        gain.gain.setValueAtTime(gainVal, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + dur);
+      }
+
+      const sfx = {
+        dive: () => playTone(160, 'sine', 0.65, 0.14, 0, 520),
+        mgShoot: () => playTone(820, 'square', 0.055, 0.08, 0, 340),
+        mgHit: () => playTone(380, 'triangle', 0.07, 0.12, 0, 220),
+        lobLaunch: () => playTone(320, 'sine', 0.42, 0.15, 0, 620),
+        gumdropBoom: () => {
+          playTone(130, 'sawtooth', 0.36, 0.24, 0, 38);
+          playTone(240, 'square', 0.24, 0.18, 0.02, 55);
+          [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => playTone(f, 'triangle', 0.14, 0.12, 0.06 + i * 0.04));
+        },
+        smash: () => {
+          playTone(210, 'square', 0.11, 0.15, 0, 90);
+          playTone(587.33, 'triangle', 0.12, 0.13, 0.03, 880);
+        },
+        oops: () => playTone(210, 'sawtooth', 0.22, 0.18, 0, 110),
+        breach: () => playTone(150, 'sawtooth', 0.3, 0.22, 0, 55)
+      };
+
+      const N = {
+        C3: 130.81, D3: 146.83, E3: 164.81, F3: 174.61, G3: 196.00, A3: 220.00,
+        C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.00, A4: 440.00, B4: 493.88,
+        C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99
+      };
+
+      const MERRY_CHRISTMAS_SONG = [
+        [N.G4, N.C3], [0, 0],
+        [N.C5, N.C3], [0, N.G3], [N.C5, 0], [N.D5, N.G3], [N.C5, 0], [N.B4, 0],
+        [N.A4, N.F3], [0, N.C3], [N.A4, 0], [0, N.C3], [N.A4, 0], [0, 0],
+        [N.D5, N.G3], [0, N.D3], [N.D5, 0], [N.E5, N.D3], [N.D5, 0], [N.C5, 0],
+        [N.B4, N.E3], [0, N.G3], [N.G4, 0], [0, N.G3], [N.G4, 0], [0, 0],
+        [N.E5, N.A3], [0, N.E3], [N.E5, 0], [N.F5, N.E3], [N.E5, 0], [N.D5, 0],
+        [N.C5, N.F3], [0, N.C3], [N.A4, 0], [0, N.C3], [N.G4, 0], [N.G4, 0],
+        [N.A4, N.D3], [0, N.G3], [N.D5, 0], [0, N.G3], [N.B4, 0], [0, 0],
+        [N.C5, N.C3], [0, N.G3], [0, 0], [0, N.C3], [0, 0], [0, 0],
+
+        [N.G4, N.C3], [0, 0],
+        [N.C5, N.C3], [0, N.G3], [N.C5, 0], [0, N.G3], [N.C5, 0], [0, 0],
+        [N.B4, N.G3], [0, N.D3], [0, 0], [0, N.D3], [N.B4, 0], [0, 0],
+        [N.C5, N.A3], [0, N.E3], [N.B4, 0], [0, N.E3], [N.A4, 0], [0, 0],
+        [N.G4, N.G3], [0, N.D3], [0, 0], [0, N.D3], [N.D5, 0], [0, 0],
+        [N.E5, N.C3], [0, N.G3], [N.D5, 0], [N.D5, N.G3], [N.C5, 0], [N.C5, 0],
+        [N.G5, N.G3], [0, N.D3], [N.G4, 0], [0, N.D3], [N.G4, 0], [N.G4, 0],
+        [N.A4, N.F3], [0, N.G3], [N.D5, 0], [0, N.G3], [N.B4, 0], [0, 0],
+        [N.C5, N.C3], [0, N.G3], [0, 0], [0, 0], [0, 0], [0, 0]
+      ];
+
+      function startMusic() {
+        stopMusic();
+        if (!musicEnabled) return;
+        ensureAudio();
+        stepIdx = 0;
+        musicTimer = setInterval(() => {
+          if (!running || !musicEnabled) return;
+          const [lead, bass] = MERRY_CHRISTMAS_SONG[stepIdx % MERRY_CHRISTMAS_SONG.length];
+          const now = audioCtx.currentTime;
+          if (lead) {
+            const osc = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(lead, now);
+            g.gain.setValueAtTime(0.028, now);
+            g.gain.exponentialRampToValueAtTime(0.0008, now + 0.16);
+            osc.connect(g);
+            g.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.17);
+          }
+          if (bass) {
+            const osc = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(bass, now);
+            g.gain.setValueAtTime(0.05, now);
+            g.gain.exponentialRampToValueAtTime(0.0008, now + 0.22);
+            osc.connect(g);
+            g.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.23);
+          }
+          stepIdx++;
+        }, 160);
+      }
+
+      function stopMusic() {
+        if (musicTimer) {
+          clearInterval(musicTimer);
+          musicTimer = null;
+        }
+      }
+
+      document.getElementById('music-btn').addEventListener('click', (e) => {
+        musicEnabled = !musicEnabled;
+        e.target.textContent = musicEnabled ? '🎵' : '🔇';
+        e.target.classList.toggle('off', !musicEnabled);
+        if (musicEnabled && running) startMusic();
+        else stopMusic();
+      });
+
+      document.getElementById('sfx-btn').addEventListener('click', (e) => {
+        sfxEnabled = !sfxEnabled;
+        e.target.textContent = sfxEnabled ? '🔊' : '🔇';
+        e.target.classList.toggle('off', !sfxEnabled);
+      });
+
+      // --- Game Constants & State ---
+      const DIFFICULTY = {
+        easy:   { hp: 6, spawnRate: 1.35, minSpawn: 0.72, speedMult: 0.82, goodRatio: 0.26, bombCd: 7.0, mult: 1.0 },
+        medium: { hp: 5, spawnRate: 1.10, minSpawn: 0.56, speedMult: 1.00, goodRatio: 0.32, bombCd: 8.5, mult: 1.3 },
+        hard:   { hp: 4, spawnRate: 0.88, minSpawn: 0.44, speedMult: 1.22, goodRatio: 0.38, bombCd: 10.0, mult: 1.7 }
+      };
+
+      const GUMDROP_COLORS = [
+        { fill: '#ef476f', light: '#ff8fa3', splash: 'rgba(239, 71, 111, 0.45)' },
+        { fill: '#06d6a0', light: '#72efdd', splash: 'rgba(6, 214, 160, 0.45)' },
+        { fill: '#ffd166', light: '#fff3b0', splash: 'rgba(255, 209, 102, 0.45)' },
+        { fill: '#4cc9f0', light: '#bde0fe', splash: 'rgba(76, 201, 240, 0.45)' },
+        { fill: '#b5179e', light: '#f72585', splash: 'rgba(181, 23, 158, 0.45)' }
+      ];
+
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+      const gumdropBtn = document.getElementById('gumdrop-btn');
+      const weaponDock = document.getElementById('weapon-dock');
+
+      let currentDiff = 'medium';
+      let running = false;
+      let score = 0;
+      let smashedCount = 0;
+      let combo = 0;
+      let hp = 5;
+      let elapsed = 0;
+      let spawnTimer = 0;
+      let shakeTimer = 0;
+      let rotorAngle = 0;
+
+      // Top-down Drone Dive-Through Camera Transition (0 = high above copter -> 1 = inside gunner screen)
+      let diveProgress = 1;
+      const DIVE_DURATION = 1.15;
+
+      // Gunner Sight & Sway
+      let aimPos = { x: canvas.width * 0.5, y: canvas.height * 0.45, active: false };
+      let isFiring = false;
+      let mgCooldown = 0;
+      let barrelToggle = false;
+
+      // Secondary Cooldown Weapon: Explosive Gumdrop Mortar
+      let gumdropTimer = 0;
+      let gumdropArmed = false;
+
+      let runners = [];      // Gingerbread men (burnt = 3 HP, sweet = friendly)
+      let candyRounds = [];  // Candy cane machine gun lobbed darts
+      let gumdropBombs = []; // High-arc explosive gumdrop rounds
+      let shockwaves = [];   // Expanding explosion rings
+      let splats = [];       // Ground splatters
+      let particles = [];    // Crumb & sugar sparks
+      let popups = [];       // Floating score callouts
+      let snowflakes = [];
+      let lastTime = 0;
+
+      function initSnow() {
+        snowflakes = Array.from({ length: 42 }, () => ({
+          x: Math.random() * canvas.width,
+          y: Math.random() * canvas.height,
+          r: 1.5 + Math.random() * 2.2,
+          vy: 35 + Math.random() * 45,
+          vx: -12 + Math.random() * 24
+        }));
+      }
+
+      function addPopup(x, y, text, color) {
+        popups.push({ x, y, text, color, life: 0.9, maxLife: 0.9 });
+      }
+
+      function spawnParticles(x, y, colors, count = 14, maxSpd = 155) {
+        for (let i = 0; i < count; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = 40 + Math.random() * maxSpd;
+          particles.push({
+            x,
+            y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            r: 2.5 + Math.random() * 3.8,
+            color: colors[i % colors.length],
+            life: 0.42 + Math.random() * 0.28,
+            maxLife: 0.7
+          });
+        }
+      }
+
+      function updateGumdropButton() {
+        if (gumdropTimer <= 0) {
+          gumdropBtn.classList.add('ready');
+          gumdropBtn.classList.toggle('armed', gumdropArmed);
+          gumdropBtn.textContent = gumdropArmed ? '🎯 TAP TO LOB BOMB!' : '💣 GUMDROP READY!';
+        } else {
+          gumdropBtn.classList.remove('ready', 'armed');
+          gumdropBtn.textContent = `💣 GUMDROP (${gumdropTimer.toFixed(1)}s)`;
+        }
+      }
+
+      gumdropBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!running || diveProgress < 1 || gumdropTimer > 0) return;
+        gumdropArmed = !gumdropArmed;
+        updateGumdropButton();
+      });
+
+      // Fire Candy Cane Machine Gun round (fast lob with travel delay so player must lead target)
+      function fireCandyCaneRound(tx, ty) {
+        const clampedY = Math.min(canvas.height - 68, Math.max(66, ty));
+        const clampedX = Math.min(canvas.width - 22, Math.max(22, tx));
+        aimPos = { x: clampedX, y: clampedY, active: true };
+
+        barrelToggle = !barrelToggle;
+        const muzzleX = canvas.width * 0.5 + (barrelToggle ? -34 : 34);
+        const muzzleY = canvas.height - 14;
+
+        candyRounds.push({
+          sx: muzzleX,
+          sy: muzzleY,
+          tx: clampedX,
+          ty: clampedY,
+          t: 0,
+          dur: 0.28, // Flight time in seconds — requires leading moving targets!
+          spin: Math.random() * Math.PI * 2
+        });
+        sfx.mgShoot();
+      }
+
+      // Launch High-Explosive Gumdrop Mortar (higher arc, longer hang time, massive blast)
+      function launchExplosiveGumdrop(tx, ty) {
+        const cfg = DIFFICULTY[currentDiff];
+        const clampedY = Math.min(canvas.height - 72, Math.max(72, ty));
+        const clampedX = Math.min(canvas.width - 28, Math.max(28, tx));
+        aimPos = { x: clampedX, y: clampedY, active: true };
+
+        const color = GUMDROP_COLORS[Math.floor(Math.random() * GUMDROP_COLORS.length)];
+        gumdropBombs.push({
+          sx: canvas.width * 0.5,
+          sy: canvas.height - 10,
+          tx: clampedX,
+          ty: clampedY,
+          t: 0,
+          dur: 0.62, // High lob hang-time
+          color
+        });
+
+        gumdropArmed = false;
+        gumdropTimer = cfg.bombCd;
+        updateGumdropButton();
+        sfx.lobLaunch();
+      }
+
+      function getCanvasCoords(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+          x: ((clientX - rect.left) / rect.width) * canvas.width,
+          y: ((clientY - rect.top) / rect.height) * canvas.height
+        };
+      }
+
+      canvas.addEventListener('pointerdown', (e) => {
+        if (!running || diveProgress < 1) return;
+        e.preventDefault();
+        const pt = getCanvasCoords(e.clientX, e.clientY);
+        aimPos = { x: pt.x, y: pt.y, active: true };
+
+        // Right-click or armed Gumdrop button fires the explosive gumdrop mortar
+        if (gumdropArmed || (e.button === 2 && gumdropTimer <= 0)) {
+          launchExplosiveGumdrop(pt.x, pt.y);
+          return;
+        }
+
+        isFiring = true;
+        if (mgCooldown <= 0) {
+          fireCandyCaneRound(pt.x, pt.y);
+          mgCooldown = 0.14;
+        }
+      });
+
+      canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+      canvas.addEventListener('pointermove', (e) => {
+        if (!running) return;
+        const pt = getCanvasCoords(e.clientX, e.clientY);
+        aimPos.x = pt.x;
+        aimPos.y = pt.y;
+        aimPos.active = true;
+      });
+
+      window.addEventListener('pointerup', () => { isFiring = false; });
+      window.addEventListener('pointercancel', () => { isFiring = false; });
+
+      window.addEventListener('keydown', (e) => {
+        if (!running || diveProgress < 1) return;
+        if (e.key === ' ' && gumdropTimer <= 0) {
+          e.preventDefault();
+          gumdropArmed = !gumdropArmed;
+          updateGumdropButton();
+        }
+      });
+
+      function spawnRunner() {
+        const cfg = DIFFICULTY[currentDiff];
+        const isBurnt = Math.random() >= cfg.goodRatio;
+        const laneX = 48 + Math.random() * (canvas.width - 96);
+        const speedRamp = Math.min(1.55, 1 + elapsed * 0.007);
+        const baseVy = (isBurnt ? 76 : 68) * cfg.speedMult * speedRamp;
+
+        runners.push({
+          x: laneX,
+          y: 66,
+          vx: (Math.random() - 0.5) * 32,
+          vy: baseVy + Math.random() * 18,
+          wigglePhase: Math.random() * Math.PI * 2,
+          wiggleAmp: isBurnt ? 22 + Math.random() * 20 : 12 + Math.random() * 10,
+          isBurnt,
+          hp: isBurnt ? 3 : 1,
+          maxHp: isBurnt ? 3 : 1,
+          hitFlash: 0,
+          radius: 21
+        });
+      }
+
+      function resolveCandyCaneImpact(round) {
+        const hitRadius = 24;
+        spawnParticles(round.tx, round.ty, ['#ef476f', '#ffffff'], 5, 85);
+
+        let hitAny = false;
+        for (let i = runners.length - 1; i >= 0; i--) {
+          const r = runners[i];
+          if (Math.hypot(r.x - round.tx, r.y - round.ty) <= hitRadius + r.radius * 0.55) {
+            hitAny = true;
+            if (r.isBurnt) {
+              r.hp--;
+              r.hitFlash = 0.14;
+              if (r.hp <= 0) {
+                smashedCount++;
+                combo++;
+                const cfg = DIFFICULTY[currentDiff];
+                const pts = Math.round((35 + Math.min(combo, 10) * 5) * cfg.mult);
+                score += pts;
+                sfx.smash();
+                splats.push({ x: r.x, y: r.y, r: 16, color: 'rgba(43, 24, 16, 0.35)', life: 2.2, maxLife: 2.2 });
+                spawnParticles(r.x, r.y, ['#3b2314', '#1f130c', '#ff6b35', '#ffd166'], 16, 150);
+                addPopup(r.x, r.y - 18, combo >= 3 ? `💥 x${combo} +${pts}` : `💥 +${pts}`, '#06d6a0');
+                runners.splice(i, 1);
+              } else {
+                sfx.mgHit();
+                spawnParticles(r.x, r.y, ['#ff9e00', '#ffffff'], 7, 95);
+                addPopup(r.x, r.y - 24, `HIT! (${r.hp}/3)`, '#ffd166');
+              }
+            } else {
+              // Hit a sweet gingerbread villager!
+              combo = 0;
+              score = Math.max(0, score - 30);
+              sfx.oops();
+              spawnParticles(r.x, r.y, ['#c68642', '#ffffff', '#ef476f'], 12, 130);
+              addPopup(r.x, r.y - 18, '🍪 FRIENDLY! -30', '#ef476f');
+              if (currentDiff === 'hard') {
+                hp--;
+                shakeTimer = 0.22;
+              }
+              runners.splice(i, 1);
+            }
+            break; // Single-target candy cane dart
+          }
+        }
+
+        if (!hitAny) {
+          splats.push({ x: round.tx, y: round.ty, r: 6, color: 'rgba(239, 71, 111, 0.25)', life: 1.2, maxLife: 1.2 });
+        }
+      }
+
+      function resolveGumdropExplosion(bomb) {
+        const blastRadius = 78;
+        shakeTimer = 0.42;
+        sfx.gumdropBoom();
+
+        shockwaves.push({
+          x: bomb.tx,
+          y: bomb.ty,
+          r: 12,
+          maxR: blastRadius,
+          color: bomb.color.fill,
+          life: 0.38,
+          maxLife: 0.38
+        });
+
+        splats.push({
+          x: bomb.tx,
+          y: bomb.ty,
+          r: 44,
+          color: bomb.color.splash,
+          life: 3.4,
+          maxLife: 3.4
+        });
+
+        spawnParticles(bomb.tx, bomb.ty, [bomb.color.fill, bomb.color.light, '#ffd166', '#ffffff'], 28, 220);
+
+        let multiKills = 0;
+        for (let i = runners.length - 1; i >= 0; i--) {
+          const r = runners[i];
+          if (Math.hypot(r.x - bomb.tx, r.y - bomb.ty) <= blastRadius + r.radius * 0.5) {
+            if (r.isBurnt) {
+              multiKills++;
+              smashedCount++;
+              combo++;
+              const cfg = DIFFICULTY[currentDiff];
+              const pts = Math.round((45 + Math.min(combo, 10) * 6) * cfg.mult);
+              score += pts;
+              spawnParticles(r.x, r.y, ['#3b2314', '#ff6b35', '#ffd166'], 14, 175);
+            } else {
+              combo = 0;
+              score = Math.max(0, score - 50);
+              addPopup(r.x, r.y - 18, '🍪 COLLATERAL! -50', '#ef476f');
+              if (currentDiff === 'hard') hp--;
+            }
+            runners.splice(i, 1);
+          }
+        }
+
+        if (multiKills > 0) {
+          addPopup(bomb.tx, bomb.ty - 24, multiKills > 1 ? `💣 MEGA BLAST x${multiKills}!` : '💣 GUMDROP BOOM!', '#ffd166');
+        }
+      }
+
+      function updateHud() {
+        document.getElementById('smashed-val').textContent = smashedCount;
+        document.getElementById('score-val').textContent = Math.floor(score);
+        document.getElementById('hp-val').textContent = hp > 0 ? '❤️'.repeat(hp) : '💔';
+      }
+
+      function update(dt) {
+        const cfg = DIFFICULTY[currentDiff];
+        elapsed += dt;
+        rotorAngle += dt * 42;
+
+        // Zoom from above the helicopter down through the rotor disc into the Gunner Camera
+        if (diveProgress < 1) {
+          diveProgress = Math.min(1, diveProgress + dt / DIVE_DURATION);
+          if (diveProgress >= 1) {
+            weaponDock.classList.remove('hidden');
+            updateGumdropButton();
+          }
+          return;
+        }
+
+        if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - dt);
+
+        // Cooldown for Explosive Gumdrop Mortar
+        if (gumdropTimer > 0) {
+          gumdropTimer = Math.max(0, gumdropTimer - dt);
+          updateGumdropButton();
+        }
+
+        // Candy Cane Machine Gun rapid-fire
+        if (mgCooldown > 0) mgCooldown = Math.max(0, mgCooldown - dt);
+        if (isFiring && mgCooldown <= 0) {
+          fireCandyCaneRound(aimPos.x, aimPos.y);
+          mgCooldown = 0.14;
+        }
+
+        // Spawn gingerbread men
+        spawnTimer -= dt;
+        if (spawnTimer <= 0) {
+          spawnRunner();
+          const currentGap = Math.max(cfg.minSpawn, cfg.spawnRate - elapsed * 0.005);
+          spawnTimer = currentGap * (0.75 + Math.random() * 0.5);
+        }
+
+        // Update Candy Cane Machine Gun lobbed darts
+        for (let i = candyRounds.length - 1; i >= 0; i--) {
+          const rd = candyRounds[i];
+          rd.t += dt / rd.dur;
+          rd.spin += dt * 24;
+          if (rd.t >= 1) {
+            resolveCandyCaneImpact(rd);
+            candyRounds.splice(i, 1);
+          }
+        }
+
+        // Update High-Arc Explosive Gumdrop Mortar rounds
+        for (let i = gumdropBombs.length - 1; i >= 0; i--) {
+          const gb = gumdropBombs[i];
+          gb.t += dt / gb.dur;
+          if (gb.t >= 1) {
+            resolveGumdropExplosion(gb);
+            gumdropBombs.splice(i, 1);
+            if (hp <= 0) {
+              updateHud();
+              endGame();
+              return;
+            }
+          }
+        }
+
+        // Update running gingerbread men
+        const villageDoorY = canvas.height - 68;
+        for (let i = runners.length - 1; i >= 0; i--) {
+          const r = runners[i];
+          if (r.hitFlash > 0) r.hitFlash = Math.max(0, r.hitFlash - dt);
+          r.wigglePhase += dt * (r.isBurnt ? 6.0 : 4.4);
+          r.y += r.vy * dt;
+          r.x += (r.vx + Math.sin(r.wigglePhase) * r.wiggleAmp) * dt;
+          r.x = Math.max(30, Math.min(canvas.width - 30, r.x));
+
+          if (r.y >= villageDoorY) {
+            if (r.isBurnt) {
+              hp--;
+              combo = 0;
+              shakeTimer = 0.35;
+              sfx.breach();
+              addPopup(r.x, villageDoorY - 22, '🔥 BREACH! -1 ❤️', '#ef476f');
+              spawnParticles(r.x, villageDoorY, ['#ff6b35', '#ef476f', '#1f130c'], 16, 150);
+              if (hp <= 0) {
+                runners.splice(i, 1);
+                updateHud();
+                endGame();
+                return;
+              }
+            } else {
+              const bonus = Math.round(15 * cfg.mult);
+              score += bonus;
+              addPopup(r.x, villageDoorY - 20, `🏠 SAFE! +${bonus}`, '#ffd166');
+            }
+            runners.splice(i, 1);
+          }
+        }
+
+        // Update shockwaves, splats, particles, popups, snow
+        for (let i = shockwaves.length - 1; i >= 0; i--) {
+          shockwaves[i].life -= dt;
+          if (shockwaves[i].life <= 0) shockwaves.splice(i, 1);
+        }
+
+        for (let i = splats.length - 1; i >= 0; i--) {
+          splats[i].life -= dt;
+          if (splats[i].life <= 0) splats.splice(i, 1);
+        }
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vx *= 0.92;
+          p.vy *= 0.92;
+          p.life -= dt;
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+
+        for (let i = popups.length - 1; i >= 0; i--) {
+          popups[i].y -= 38 * dt;
+          popups[i].life -= dt;
+          if (popups[i].life <= 0) popups.splice(i, 1);
+        }
+
+        snowflakes.forEach(s => {
+          s.y += s.vy * dt;
+          s.x += s.vx * dt;
+          if (s.y > canvas.height) { s.y = -4; s.x = Math.random() * canvas.width; }
+          if (s.x < 0) s.x += canvas.width;
+          if (s.x > canvas.width) s.x -= canvas.width;
+        });
+
+        updateHud();
+      }
+
+      // --- Rendering ---
+      function drawSnowVillageBackground(w, h) {
+        const snowGrad = ctx.createLinearGradient(0, 0, 0, h);
+        snowGrad.addColorStop(0, '#cfe8fc');
+        snowGrad.addColorStop(0.5, '#e8f4fd');
+        snowGrad.addColorStop(1, '#f8fafc');
+        ctx.fillStyle = snowGrad;
+        ctx.fillRect(0, 0, w, h);
+
+        // Village cobblestone walkways
+        ctx.fillStyle = 'rgba(148, 163, 184, 0.24)';
+        ctx.fillRect(w * 0.22 - 22, 60, 44, h - 120);
+        ctx.fillRect(w * 0.50 - 26, 60, 52, h - 120);
+        ctx.fillRect(w * 0.78 - 22, 60, 44, h - 120);
+
+        // Top Pine Forest & Burnt Oven Gate
+        ctx.fillStyle = '#1b4332';
+        ctx.fillRect(0, 0, w, 64);
+        for (let tx = 12; tx < w; tx += 36) {
+          ctx.fillStyle = '#2d6a4f';
+          ctx.beginPath();
+          ctx.arc(tx, 62, 22, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(tx, 56, 12, Math.PI, 0);
+          ctx.fill();
+        }
+
+        ctx.fillStyle = '#3b2314';
+        ctx.beginPath();
+        ctx.roundRect(w * 0.5 - 48, 14, 96, 52, [24, 24, 4, 4]);
+        ctx.fill();
+        ctx.fillStyle = '#ff6b35';
+        ctx.beginPath();
+        ctx.roundRect(w * 0.5 - 34, 28, 68, 36, [18, 18, 2, 2]);
+        ctx.fill();
+
+        // Bottom Gingerbread Bakery Sanctuary Wall
+        const wallY = h - 66;
+        ctx.fillStyle = '#8d5524';
+        ctx.fillRect(0, wallY, w, 66);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, wallY - 6, w, 12);
+        for (let fx = 10; fx < w; fx += 24) {
+          ctx.beginPath();
+          ctx.arc(fx, wallY + 6, 8, 0, Math.PI);
+          ctx.fill();
+        }
+
+        const trimColors = ['#ef476f', '#06d6a0', '#ffd166', '#4cc9f0'];
+        for (let i = 0; i < 11; i++) {
+          ctx.fillStyle = trimColors[i % trimColors.length];
+          ctx.beginPath();
+          ctx.arc(22 + i * 42, wallY, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        [w * 0.22, w * 0.5, w * 0.78].forEach(dx => {
+          ctx.fillStyle = '#ffd166';
+          ctx.beginPath();
+          ctx.roundRect(dx - 18, wallY + 16, 36, 46, [16, 16, 0, 0]);
+          ctx.fill();
+          ctx.strokeStyle = '#ef476f';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+        });
+      }
+
+      function drawGingerbreadPerson(r) {
+        ctx.save();
+        ctx.translate(r.x, r.y);
+        const tilt = Math.sin(r.wigglePhase * 2) * 0.16;
+        ctx.rotate(tilt);
+
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
+        ctx.beginPath();
+        ctx.ellipse(0, 18, 13, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        const bodyColor = r.hitFlash > 0 ? '#ffffff' : (r.isBurnt ? '#2b1810' : '#c68642');
+        const outlineColor = r.isBurnt ? '#ff5400' : '#7f4f24';
+
+        ctx.strokeStyle = bodyColor;
+        ctx.lineCap = 'round';
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.moveTo(-13, -2); ctx.lineTo(13, -2);
+        ctx.moveTo(-6, 6); ctx.lineTo(-9, 17);
+        ctx.moveTo(6, 6); ctx.lineTo(9, 17);
+        ctx.stroke();
+
+        ctx.fillStyle = bodyColor;
+        ctx.beginPath();
+        ctx.roundRect(-8, -7, 16, 16, 6);
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(0, -14, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = outlineColor;
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+
+        if (r.isBurnt) {
+          ctx.fillStyle = '#ff9e00';
+          ctx.beginPath();
+          ctx.arc(-3.5, -15, 2.2, 0, Math.PI * 2);
+          ctx.arc(3.5, -15, 2.2, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = '#ff5400';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(-4, -10);
+          ctx.lineTo(0, -12);
+          ctx.lineTo(4, -10);
+          ctx.stroke();
+
+          ctx.fillStyle = 'rgba(30, 30, 30, 0.45)';
+          const puffY = -26 - ((elapsed * 24 + r.wigglePhase * 4) % 10);
+          ctx.beginPath();
+          ctx.arc(-3, puffY, 3.5, 0, Math.PI * 2);
+          ctx.arc(4, puffY - 4, 2.8, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(-3.5, -15, 1.8, 0, Math.PI * 2);
+          ctx.arc(3.5, -15, 1.8, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.arc(0, -13, 4, 0.15 * Math.PI, 0.85 * Math.PI);
+          ctx.stroke();
+
+          ctx.fillStyle = '#ef476f';
+          ctx.beginPath();
+          ctx.arc(0, -2, 2.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#06d6a0';
+          ctx.beginPath();
+          ctx.arc(0, 4, 2.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.restore();
+
+        // 3-Pip Health Bar above Burnt Gingerbread Men
+        if (r.isBurnt) {
+          const barW = 28;
+          const startX = r.x - barW / 2;
+          const barY = r.y - 31;
+          for (let p = 0; p < r.maxHp; p++) {
+            ctx.fillStyle = p < r.hp ? '#ff5400' : 'rgba(15, 23, 42, 0.6)';
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1;
+            ctx.fillRect(startX + p * 10, barY, 8, 4.5);
+            ctx.strokeRect(startX + p * 10, barY, 8, 4.5);
+          }
+        }
+      }
+
+      // Draw Candy Cane Machine Gun Lobbed Dart
+      function drawCandyCaneRound(rd) {
+        // Parabolic arc height makes the shot visibly lob through the air
+        const arcLift = Math.sin(rd.t * Math.PI) * 34;
+        const x = rd.sx + (rd.tx - rd.sx) * rd.t;
+        const y = rd.sy + (rd.ty - rd.sy) * rd.t - arcLift;
+        const scale = 1.45 - rd.t * 0.6;
+
+        // Ground lead-indicator ring
+        ctx.strokeStyle = 'rgba(239, 71, 111, 0.55)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(rd.tx, rd.ty, 14 * (1 - rd.t * 0.65), 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Spinning Red & White Candy Cane Dart
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(scale, scale);
+        ctx.rotate(rd.spin);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.roundRect(-3.5, -11, 7, 22, 3.5);
+        ctx.fill();
+
+        ctx.fillStyle = '#ef476f';
+        ctx.fillRect(-3.5, -8, 7, 4.5);
+        ctx.fillRect(-3.5, 1, 7, 4.5);
+        ctx.restore();
+      }
+
+      // Draw High-Arc Explosive Gumdrop Mortar Round
+      function drawGumdropBomb(gb) {
+        const arcLift = Math.sin(gb.t * Math.PI) * 95;
+        const x = gb.sx + (gb.tx - gb.sx) * gb.t;
+        const y = gb.sy + (gb.ty - gb.sy) * gb.t - arcLift;
+        const scale = 1.9 - gb.t * 0.75;
+
+        // Ground blast radius warning ring & shrinking lock-on circle
+        ctx.strokeStyle = 'rgba(239, 71, 111, 0.45)';
+        ctx.setLineDash([6, 4]);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(gb.tx, gb.ty, 78, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.strokeStyle = gb.color.fill;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(gb.tx, gb.ty, 78 * (1 - gb.t * 0.85), 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Giant Gumdrop Warhead
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(scale, scale);
+
+        ctx.fillStyle = gb.color.fill;
+        ctx.strokeStyle = '#ffd166';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-12, 9);
+        ctx.quadraticCurveTo(-11, -12, 0, -12);
+        ctx.quadraticCurveTo(11, -12, 12, 9);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = gb.color.light;
+        ctx.beginPath();
+        ctx.arc(-4, -4, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Draw Top-Down Helicopter during the initial dive-through zoom
+      function drawTopDownHelicopterOverlay(w, h, progress) {
+        // Eased dive curve: zooms from 1x up to 6.5x as camera passes right through the rotor hub
+        const ease = progress * progress * (3 - 2 * progress);
+        const zoom = 1 + Math.pow(ease, 1.8) * 5.8;
+        const alpha = progress < 0.72 ? 1 : Math.max(0, 1 - (progress - 0.72) / 0.28);
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(w * 0.5, h * 0.5);
+        ctx.scale(zoom, zoom);
+
+        // Ground drop shadow offset
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.24)';
+        ctx.beginPath();
+        ctx.ellipse(26, 36, 46, 22, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Tail boom & candy-cane tail rotor
+        ctx.fillStyle = '#06d6a0';
+        ctx.fillRect(-6, 22, 12, 48);
+        ctx.fillStyle = '#ef476f';
+        ctx.fillRect(-16, 62, 32, 7);
+
+        // Twin Candy Cane Machine Gun pods mounted on the skids
+        ctx.strokeStyle = '#ffd166';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(-26, -22); ctx.lineTo(-26, 24);
+        ctx.moveTo(26, -22); ctx.lineTo(26, 24);
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(-31, -34, 6, 16);
+        ctx.fillRect(25, -34, 6, 16);
+        ctx.fillStyle = '#ef476f';
+        ctx.fillRect(-31, -30, 6, 5);
+        ctx.fillRect(25, -30, 6, 5);
+
+        // Top-Down Elf Copter Fuselage
+        ctx.fillStyle = '#d62828';
+        ctx.strokeStyle = '#ffd166';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 24, 34, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Glass Canopy looking down at Elf Gunner
+        ctx.fillStyle = '#90e0ef';
+        ctx.beginPath();
+        ctx.ellipse(0, -10, 15, 14, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Spinning Main Rotor Blades
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+        ctx.beginPath();
+        ctx.arc(0, 0, 74, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.save();
+        ctx.rotate(rotorAngle);
+        ctx.fillStyle = 'rgba(255, 209, 102, 0.88)';
+        ctx.fillRect(-74, -3.5, 148, 7);
+        ctx.fillRect(-3.5, -74, 7, 148);
+        ctx.restore();
+
+        ctx.fillStyle = '#ffd166';
+        ctx.beginPath();
+        ctx.arc(0, 0, 7, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      // Draw Gunner Screen HUD (Looking straight down through the belly turret)
+      function drawGunnerScreenHUD(w, h) {
+        // Subtle rotor blade tips sweeping across the top corners of the gunner screen
+        ctx.save();
+        ctx.translate(w * 0.5, -40);
+        ctx.rotate(rotorAngle * 0.65);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.09)';
+        ctx.fillRect(-320, -10, 640, 20);
+        ctx.restore();
+
+        // Camera Viewfinder Corner Brackets
+        const pad = 16;
+        const len = 24;
+        ctx.strokeStyle = 'rgba(6, 214, 160, 0.72)';
+        ctx.lineWidth = 2.5;
+
+        // Top-Left
+        ctx.beginPath();
+        ctx.moveTo(pad, pad + len); ctx.lineTo(pad, pad); ctx.lineTo(pad + len, pad);
+        // Top-Right
+        ctx.moveTo(w - pad - len, pad); ctx.lineTo(w - pad, pad); ctx.lineTo(w - pad, pad + len);
+        // Bottom-Left
+        ctx.moveTo(pad, h - pad - len); ctx.lineTo(pad, h - pad); ctx.lineTo(pad + len, h - pad);
+        // Bottom-Right
+        ctx.moveTo(w - pad - len, h - pad); ctx.lineTo(w - pad, h - pad); ctx.lineTo(w - pad, h - pad - len);
+        ctx.stroke();
+
+        // Gunner Telemetry Readout
+        ctx.fillStyle = 'rgba(11, 25, 44, 0.62)';
+        ctx.beginPath();
+        ctx.roundRect(pad + 8, pad + 6, 152, 22, 6);
+        ctx.fill();
+
+        ctx.fillStyle = '#06d6a0';
+        ctx.font = 'bold 11px monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText('● ELF-CAM ALT 120FT', pad + 16, pad + 20);
+
+        // Active Crosshair Reticle
+        if (aimPos.active) {
+          ctx.save();
+          ctx.translate(aimPos.x, aimPos.y);
+          ctx.strokeStyle = gumdropArmed ? '#ffd166' : 'rgba(239, 71, 111, 0.9)';
+          ctx.lineWidth = 2.2;
+          const r = gumdropArmed ? 34 : 18;
+
+          ctx.beginPath();
+          ctx.arc(0, 0, r, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.moveTo(-r - 7, 0); ctx.lineTo(-r + 5, 0);
+          ctx.moveTo(r - 5, 0); ctx.lineTo(r + 7, 0);
+          ctx.moveTo(0, -r - 7); ctx.lineTo(0, -r + 5);
+          ctx.moveTo(0, r - 5); ctx.lineTo(0, r + 7);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      function draw() {
+        const w = canvas.width;
+        const h = canvas.height;
+
+        ctx.save();
+        if (shakeTimer > 0) {
+          ctx.translate((Math.random() - 0.5) * 9, (Math.random() - 0.5) * 9);
+        }
+
+        // Camera zoom-in effect during the initial dive through the helicopter
+        if (diveProgress < 1) {
+          const zoomScale = 0.86 + 0.14 * diveProgress;
+          ctx.translate(w * 0.5, h * 0.5);
+          ctx.scale(zoomScale, zoomScale);
+          ctx.translate(-w * 0.5, -h * 0.5);
+        }
+
+        drawSnowVillageBackground(w, h);
+
+        // Ground splatters
+        splats.forEach(sp => {
+          ctx.globalAlpha = Math.max(0, (sp.life / sp.maxLife) * 0.7);
+          ctx.fillStyle = sp.color;
+          ctx.beginPath();
+          ctx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        ctx.globalAlpha = 1;
+
+        // Gingerbread runners sorted top-to-bottom
+        runners.sort((a, b) => a.y - b.y).forEach(drawGingerbreadPerson);
+
+        // Expanding explosion shockwaves
+        shockwaves.forEach(sw => {
+          const prog = 1 - sw.life / sw.maxLife;
+          ctx.globalAlpha = Math.max(0, 1 - prog);
+          ctx.strokeStyle = sw.color;
+          ctx.lineWidth = 6 * (1 - prog);
+          ctx.beginPath();
+          ctx.arc(sw.x, sw.y, sw.r + (sw.maxR - sw.r) * prog, 0, Math.PI * 2);
+          ctx.stroke();
+        });
+        ctx.globalAlpha = 1;
+
+        // Candy Cane Machine Gun darts & High-Arc Gumdrop Bombs
+        candyRounds.forEach(drawCandyCaneRound);
+        gumdropBombs.forEach(drawGumdropBomb);
+
+        // Particles
+        particles.forEach(p => {
+          ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        ctx.globalAlpha = 1;
+
+        // Gentle Snowflakes
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+        snowflakes.forEach(s => {
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // Floating Score Popups
+        popups.forEach(p => {
+          ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+          ctx.font = 'bold 16px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.strokeStyle = 'rgba(0, 0, 0, 0.85)';
+          ctx.lineWidth = 3.5;
+          ctx.strokeText(p.text, p.x, p.y);
+          ctx.fillStyle = p.color;
+          ctx.fillText(p.text, p.x, p.y);
+        });
+        ctx.globalAlpha = 1;
+
+        // Render Top-Down Copter during dive-in, then transition into the Gunner Camera HUD
+        if (diveProgress < 1) {
+          drawTopDownHelicopterOverlay(w, h, diveProgress);
+        } else {
+          drawGunnerScreenHUD(w, h);
+        }
+
+        ctx.restore();
+      }
+
+      function loop(ts) {
+        if (!running) return;
+        const dt = Math.min(0.05, (ts - lastTime) / 1000);
+        lastTime = ts;
+        update(dt);
+        if (running) {
+          draw();
+          requestAnimationFrame(loop);
+        }
+      }
+
+      function startGame() {
+        ensureAudio();
+        const cfg = DIFFICULTY[currentDiff];
+        score = 0;
+        smashedCount = 0;
+        combo = 0;
+        hp = cfg.hp;
+        elapsed = 0;
+        spawnTimer = 0.2;
+        shakeTimer = 0;
+        mgCooldown = 0;
+        isFiring = false;
+        gumdropTimer = 0;
+        gumdropArmed = false;
+        diveProgress = 0; // Start above the helicopter and dive through!
+
+        runners = [];
+        candyRounds = [];
+        gumdropBombs = [];
+        shockwaves = [];
+        splats = [];
+        particles = [];
+        popups = [];
+
+        initSnow();
+        updateHud();
+        weaponDock.classList.add('hidden');
+
+        document.getElementById('start-overlay').classList.add('hidden');
+        document.getElementById('gameover-overlay').classList.add('hidden');
+
+        sfx.dive();
+        running = true;
+        startMusic();
+        lastTime = performance.now();
+        requestAnimationFrame(loop);
+      }
+
+      function endGame() {
+        running = false;
+        isFiring = false;
+        stopMusic();
+        syncDiffButtons();
+        weaponDock.classList.add('hidden');
+
+        const finalScore = Math.floor(score);
+        if (finalScore > bestScore) {
+          bestScore = finalScore;
+          document.getElementById('best-val').textContent = bestScore;
+          saveBestScore(bestScore);
+        }
+
+        let starsEarned = 0;
+        if (smashedCount >= SMASH_STAR_THRESHOLDS[2]) starsEarned = 3;
+        else if (smashedCount >= SMASH_STAR_THRESHOLDS[1]) starsEarned = 2;
+        else if (smashedCount >= SMASH_STAR_THRESHOLDS[0]) starsEarned = 1;
+
+        if (window.ElfProgress && typeof ElfProgress.awardStars === 'function') {
+          const reported = ElfProgress.awardStars(GAME_ID, smashedCount, SMASH_STAR_THRESHOLDS);
+          if (typeof reported === 'number' && reported > starsEarned) {
+            starsEarned = reported;
+          }
+        }
+
+        document.getElementById('earned-stars').textContent = '⭐'.repeat(starsEarned) + '☆'.repeat(3 - starsEarned);
+        document.getElementById('final-stats').textContent = `Burnt Smashed: ${smashedCount}  •  Final Score: ${finalScore}`;
+        document.getElementById('gameover-overlay').classList.remove('hidden');
+      }
+
+      function syncDiffButtons() {
+        document.querySelectorAll('.diff-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.diff === currentDiff);
+        });
+      }
+
+      document.querySelectorAll('.diff-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          currentDiff = btn.dataset.diff;
+          syncDiffButtons();
+        });
+      });
+
+      document.getElementById('start-btn').addEventListener('click', startGame);
+      document.getElementById('retry-btn').addEventListener('click', startGame);
+
+      initSnow();
+      // Draw initial preview frame showing the Elf Copter hovering above the village
+      diveProgress = 0.08;
+      draw();
+      diveProgress = 1;
+    })();
+  </script>
+</body>
+</html>
