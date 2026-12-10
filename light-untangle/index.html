@@ -21,12 +21,18 @@
       box-sizing: border-box;
       user-select: none;
       -webkit-user-select: none;
-      touch-action: manipulation;
+      touch-action: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      touch-action: none;
+      overscroll-behavior: none;
     }
 
     body {
-      margin: 0;
-      padding: 0;
       background: radial-gradient(circle at top, #172e47 0%, var(--bg-dark) 80%);
       color: var(--text);
       font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
@@ -138,6 +144,7 @@
       max-width: 100%;
       max-height: 100%;
       cursor: pointer;
+      touch-action: none;
     }
 
     .overlay {
@@ -265,7 +272,7 @@
     <div id="start-overlay" class="overlay">
       <div id="nfc-toast" class="badge-toast hidden">💡 NFC Bulb Trophy Coin Unlocked!</div>
       <h2>North Pole Power Grid</h2>
-      <p>Tap tiles to rotate tangled wires and connect the <strong>North Pole Generator</strong> to every bulb before time runs out!</p>
+      <p>Tap tiles to rotate tangled wires and light all <strong>20 North Pole Circuits</strong> before time runs out!</p>
       <div class="diff-row" data-group="start">
         <button class="diff-btn" data-diff="easy">Easy</button>
         <button class="diff-btn active" data-diff="medium">Medium</button>
@@ -274,11 +281,11 @@
       <button id="start-btn" class="play-btn">Power Up!</button>
     </div>
 
-    <!-- Game Over Overlay -->
+    <!-- Game Over / Victory Overlay -->
     <div id="gameover-overlay" class="overlay hidden">
-      <h2>Power Outage!</h2>
+      <h2 id="end-title">Power Outage!</h2>
       <div id="earned-stars" class="stars-display">⭐☆☆</div>
-      <p id="final-stats">Circuits Restored: 0 • Final Score: 0</p>
+      <p id="final-stats">Circuits Restored: 0 / 20 • Final Score: 0</p>
       <div class="stat-label" style="margin-bottom: 8px;">Select Difficulty &amp; Retry</div>
       <div class="diff-row" data-group="gameover">
         <button class="diff-btn" data-diff="easy">Easy</button>
@@ -295,7 +302,8 @@
       const GAME_ID = 'light-untangle';
       const EXPECTED_TOKEN = 'bulb';
       const BEST_KEY = 'elf_light_untangle_best';
-      const STAR_THRESHOLDS = [400, 1000, 2000];
+      const MAX_LEVEL = 20;
+      const STAR_THRESHOLDS = [600, 1800, 3500];
 
       // --- Shared ElfProgress NFC & Star Integration ---
       const preScanParams = new URLSearchParams(window.location.search);
@@ -355,6 +363,11 @@
         bulbLit: (count) => playTone(520 + count * 65, 'sine', 0.14, 0.14),
         win: () => {
           [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => playTone(f, 'triangle', 0.22, 0.16, i * 0.07));
+        },
+        grandWin: () => {
+          [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98].forEach((f, i) =>
+            playTone(f, 'triangle', 0.28, 0.18, i * 0.08)
+          );
         },
         tick: () => playTone(880, 'square', 0.04, 0.05),
         lose: () => {
@@ -478,9 +491,9 @@
       const BULB_COLORS = ['#ff4d6d', '#06d6a0', '#ffd166', '#4cc9f0', '#f77f00'];
 
       const DIFFICULTY = {
-        easy:   { baseTime: 45, minTime: 22, decay: 0.9, startCols: 3, startRows: 4, mult: 1.0 },
-        medium: { baseTime: 35, minTime: 16, decay: 1.1, startCols: 4, startRows: 4, mult: 1.4 },
-        hard:   { baseTime: 28, minTime: 12, decay: 1.3, startCols: 4, startRows: 5, mult: 2.0 }
+        easy:   { baseTime: 45, minTime: 22, decay: 0.9, startCols: 3, startRows: 4, growthDiv: 4, pieceBase: 3, pieceRate: 0.75, mult: 1.0 },
+        medium: { baseTime: 35, minTime: 16, decay: 1.0, startCols: 4, startRows: 4, growthDiv: 3, pieceBase: 4, pieceRate: 1.15, mult: 1.4 },
+        hard:   { baseTime: 28, minTime: 13, decay: 0.8, startCols: 4, startRows: 5, growthDiv: 2, pieceBase: 5, pieceRate: 1.55, mult: 2.0 }
       };
 
       let currentDiff = 'medium';
@@ -499,23 +512,51 @@
       const canvas = document.getElementById('gameCanvas');
       const ctx = canvas.getContext('2d');
 
+      // --- Prevent iPhone Safari Double-Tap & Pinch Zoom ---
+      let lastTouchEnd = 0;
+      document.addEventListener('touchend', (e) => {
+        const now = Date.now();
+        if (now - lastTouchEnd <= 350) {
+          e.preventDefault();
+        }
+        lastTouchEnd = now;
+      }, { passive: false });
+
+      document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
+      document.addEventListener('gesturechange', (e) => e.preventDefault(), { passive: false });
+
       function rotateMaskCW(mask) {
         return ((mask << 1) | (mask >> 3)) & 15;
       }
 
-      // --- Progressive Power Location (Bulb) Cap ---
-      // Levels 1–4: 1 bulb | Levels 5–9: up to 2 bulbs | Levels 10+: up to 4 bulbs
-      function getMaxBulbsForLevel(lvl) {
-        if (lvl < 5) return 1;
-        if (lvl < 10) return 2;
-        return 4;
+      // --- Randomized Power Location Target per Difficulty & Level ---
+      function getTargetBulbsForLevel(lvl, diff) {
+        let maxBulbs = 1;
+        if (diff === 'easy') {
+          if (lvl >= 10) maxBulbs = 4;
+          else if (lvl >= 5) maxBulbs = 2;
+          else maxBulbs = 1;
+        } else if (diff === 'medium') {
+          if (lvl >= 9) maxBulbs = 5;
+          else if (lvl >= 6) maxBulbs = 3;
+          else if (lvl >= 3) maxBulbs = 2;
+          else maxBulbs = 1;
+        } else {
+          // hard
+          if (lvl >= 6) maxBulbs = 5;
+          else if (lvl >= 3) maxBulbs = 3;
+          else if (lvl >= 2) maxBulbs = 2;
+          else maxBulbs = 1;
+        }
+        // Randomize between 1 and maxBulbs
+        return 1 + Math.floor(Math.random() * maxBulbs);
       }
 
       // --- Solvable Controlled-Branch Puzzle Generator ---
       function generateBoard() {
         const cfg = DIFFICULTY[currentDiff];
 
-        // Level 1: Simple orientation line to 1 power location across all difficulties
+        // Level 1: Basic straight line to 1 power location across all settings
         if (level === 1) {
           cols = 3;
           rows = 3;
@@ -535,14 +576,11 @@
           grid[1][0].isSource = true;
           grid[1][0].mask = E;
 
-          // Middle wire segment connects West <-> East
           grid[1][1].mask = W | E;
-
-          // End bulb on right connects West
           grid[1][2].isBulb = true;
           grid[1][2].mask = W;
 
-          // Rotate the middle tile 1 step so a single tap solves the first circuit
+          // Rotate middle wire once so a single tap solves the starter puzzle
           grid[1][1].mask = rotateMaskCW(grid[1][1].mask);
 
           prevLitBulbs = evaluatePower().litBulbs;
@@ -550,9 +588,9 @@
           return;
         }
 
-        const growth = Math.floor((level - 2) / 3);
-        cols = Math.min(5, cfg.startCols + Math.floor(growth / 2));
-        rows = Math.min(6, cfg.startRows + Math.ceil(growth / 2));
+        const growth = Math.floor((level - 2) / cfg.growthDiv);
+        cols = Math.min(6, cfg.startCols + Math.floor(growth / 2));
+        rows = Math.min(7, cfg.startRows + Math.ceil(growth / 2));
 
         grid = Array.from({ length: rows }, (_, r) =>
           Array.from({ length: cols }, (_, c) => ({
@@ -569,18 +607,19 @@
         sourcePos = { r: Math.floor(rows / 2), c: Math.floor(cols / 2) };
         grid[sourcePos.r][sourcePos.c].isSource = true;
 
-        const maxBulbs = getMaxBulbsForLevel(level);
-        const targetSteps = Math.min(rows * cols - 1, 3 + Math.floor(level * 0.9));
+        const targetBulbs = getTargetBulbsForLevel(level, currentDiff);
+        const targetPieces = Math.min(
+          rows * cols - 1,
+          Math.round(cfg.pieceBase + (level - 1) * cfg.pieceRate)
+        );
 
         const visited = Array.from({ length: rows }, () => Array(cols).fill(false));
         visited[sourcePos.r][sourcePos.c] = true;
 
-        // Track active branch tips; each tip eventually becomes 1 bulb
         const tips = [{ r: sourcePos.r, c: sourcePos.c }];
         let placedTiles = 1;
 
-        while (placedTiles < targetSteps && tips.length > 0) {
-          // Pick a random active tip to extend
+        while (placedTiles < targetPieces && tips.length > 0) {
           const tipIdx = Math.floor(Math.random() * tips.length);
           const curr = tips[tipIdx];
 
@@ -590,7 +629,6 @@
             .sort(() => Math.random() - 0.5);
 
           if (neighbors.length === 0) {
-            // Dead end: keep this tip as a bulb and stop growing it
             tips.splice(tipIdx, 1);
             continue;
           }
@@ -601,32 +639,29 @@
           visited[chosen.nr][chosen.nc] = true;
           placedTiles++;
 
-          // Decide whether to fork (if under maxBulbs) or advance the tip
-          const canFork = tips.length < maxBulbs && neighbors.length > 1 && Math.random() < 0.45;
+          const canFork = tips.length < targetBulbs && neighbors.length > 1 && Math.random() < 0.55;
           if (canFork) {
-            // Keep `curr` as a fork point and add the new cell as an additional tip
             tips.push({ r: chosen.nr, c: chosen.nc });
           } else {
-            // Move the existing tip forward so total leaf count doesn't increase
             tips[tipIdx] = { r: chosen.nr, c: chosen.nc };
           }
         }
 
-        // Every non-source leaf (degree 1) is a power location (bulb), capped by maxBulbs
+        // Convert non-source degree-1 endpoints into bulbs up to targetBulbs
         let bulbCount = 0;
         for (let r = 0; r < rows; r++) {
           for (let c = 0; c < cols; c++) {
             const cell = grid[r][c];
             const deg = ((cell.mask & N) ? 1 : 0) + ((cell.mask & E) ? 1 : 0) +
                         ((cell.mask & S) ? 1 : 0) + ((cell.mask & W) ? 1 : 0);
-            if (!cell.isSource && deg === 1 && bulbCount < maxBulbs) {
+            if (!cell.isSource && deg === 1 && bulbCount < targetBulbs) {
               cell.isBulb = true;
               bulbCount++;
             }
           }
         }
 
-        // Scramble non-source tiles until puzzle is unsolved
+        // Scramble rotatable tiles until puzzle is unsolved
         do {
           for (let r = 0; r < rows; r++) {
             for (let c = 0; c < cols; c++) {
@@ -729,17 +764,25 @@
         }
       }
 
+      canvas.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        if (e.touches.length === 1) {
+          handleTap(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, { passive: false });
+
       canvas.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'touch') return;
         e.preventDefault();
         handleTap(e.clientX, e.clientY);
       });
 
       function handleBoardCleared() {
-        sfx.win();
         const cfg = DIFFICULTY[currentDiff];
         const timeBonus = Math.round(timeLeft * 15 * cfg.mult);
         const levelBonus = Math.round(100 * level * cfg.mult);
-        score += timeBonus + levelBonus;
+        const victoryBonus = level === MAX_LEVEL ? Math.round(1000 * cfg.mult) : 0;
+        score += timeBonus + levelBonus + victoryBonus;
         document.getElementById('score-val').textContent = score;
 
         if (score > bestScore) {
@@ -748,7 +791,13 @@
           saveBestScore(bestScore);
         }
 
-        boardSolvedAnim = 0.65;
+        if (level >= MAX_LEVEL) {
+          sfx.grandWin();
+          boardSolvedAnim = 0.85;
+        } else {
+          sfx.win();
+          boardSolvedAnim = 0.65;
+        }
       }
 
       // --- Rendering ---
@@ -760,8 +809,8 @@
         ctx.font = 'bold 12px sans-serif';
         ctx.textAlign = 'center';
         const headerLabel = level === 1
-          ? `CIRCUIT #1  •  TAP WIRE TO CONNECT`
-          : `CIRCUIT #${level}  •  ${currentDiff.toUpperCase()}`;
+          ? `CIRCUIT 1 / ${MAX_LEVEL}  •  TAP WIRE TO CONNECT`
+          : `CIRCUIT ${level} / ${MAX_LEVEL}  •  ${currentDiff.toUpperCase()}`;
         ctx.fillText(headerLabel, canvas.width / 2, 15);
 
         for (let r = 0; r < rows; r++) {
@@ -859,9 +908,10 @@
           ctx.fillStyle = `rgba(6, 214, 160, ${boardSolvedAnim * 0.35})`;
           ctx.fillRect(0, 0, canvas.width, canvas.height);
           ctx.fillStyle = '#ffffff';
-          ctx.font = 'bold 28px sans-serif';
+          ctx.font = 'bold 26px sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillText('✨ CIRCUIT LIT! ✨', canvas.width / 2, canvas.height / 2);
+          const bannerText = level >= MAX_LEVEL ? '🎄 ALL 20 CIRCUITS LIT! 🎄' : '✨ CIRCUIT LIT! ✨';
+          ctx.fillText(bannerText, canvas.width / 2, canvas.height / 2);
         }
       }
 
@@ -874,6 +924,10 @@
         if (boardSolvedAnim > 0) {
           boardSolvedAnim -= dt;
           if (boardSolvedAnim <= 0) {
+            if (level >= MAX_LEVEL) {
+              endGame(true);
+              return;
+            }
             level++;
             const cfg = DIFFICULTY[currentDiff];
             timeLeft = Math.max(cfg.minTime, cfg.baseTime - (level - 1) * cfg.decay);
@@ -897,7 +951,7 @@
           if (timeLeft <= 0) {
             timeLeft = 0;
             timerEl.textContent = '0.0s';
-            endGame();
+            endGame(false);
             return;
           }
           timerEl.textContent = `${timeLeft.toFixed(1)}s`;
@@ -927,21 +981,27 @@
         requestAnimationFrame(loop);
       }
 
-      function endGame() {
+      function endGame(wonAll = false) {
         running = false;
         stopMusic();
-        sfx.lose();
+        if (!wonAll) sfx.lose();
         syncDiffButtons();
+
+        const circuitsCompleted = wonAll ? MAX_LEVEL : level - 1;
+        document.getElementById('end-title').textContent = wonAll
+          ? 'North Pole Grid Restored!'
+          : 'Power Outage!';
 
         let starsEarned = 1;
         if (window.ElfProgress && typeof ElfProgress.awardStars === 'function') {
-          starsEarned = ElfProgress.awardStars(GAME_ID, score, STAR_THRESHOLDS);
+          const effectiveScore = wonAll ? Math.max(score, STAR_THRESHOLDS[2]) : score;
+          starsEarned = ElfProgress.awardStars(GAME_ID, effectiveScore, STAR_THRESHOLDS);
         }
 
         const starStr = '⭐'.repeat(starsEarned) + '☆'.repeat(3 - starsEarned);
         document.getElementById('earned-stars').textContent = starStr;
         document.getElementById('final-stats').textContent =
-          `Circuits Restored: ${level - 1}  •  Final Score: ${score}`;
+          `Circuits Restored: ${circuitsCompleted} / ${MAX_LEVEL}  •  Final Score: ${score}`;
         document.getElementById('gameover-overlay').classList.remove('hidden');
       }
 
