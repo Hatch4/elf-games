@@ -166,11 +166,17 @@
     }
 
     .overlay p {
-      margin: 6px 0 16px;
+      margin: 6px 0 14px;
       font-size: 0.95rem;
       line-height: 1.45;
       color: #dbe7f3;
       max-width: 340px;
+    }
+
+    .stars-display {
+      font-size: 1.8rem;
+      letter-spacing: 6px;
+      margin-bottom: 8px;
     }
 
     .diff-row {
@@ -257,7 +263,7 @@
 
     <!-- Start Overlay -->
     <div id="start-overlay" class="overlay">
-      <div id="nfc-toast" class="badge-toast hidden">🪙 NFC Trophy Coin Unlocked!</div>
+      <div id="nfc-toast" class="badge-toast hidden">💡 NFC Bulb Trophy Coin Unlocked!</div>
       <h2>North Pole Power Grid</h2>
       <p>Tap tiles to rotate tangled wires and connect the <strong>North Pole Generator</strong> to every bulb before time runs out!</p>
       <div class="diff-row" data-group="start">
@@ -271,7 +277,8 @@
     <!-- Game Over Overlay -->
     <div id="gameover-overlay" class="overlay hidden">
       <h2>Power Outage!</h2>
-      <p id="final-stats">Boards Solved: 0 • Final Score: 0</p>
+      <div id="earned-stars" class="stars-display">⭐☆☆</div>
+      <p id="final-stats">Circuits Restored: 0 • Final Score: 0</p>
       <div class="stat-label" style="margin-bottom: 8px;">Select Difficulty &amp; Retry</div>
       <div class="diff-row" data-group="gameover">
         <button class="diff-btn" data-diff="easy">Easy</button>
@@ -282,41 +289,38 @@
     </div>
   </div>
 
+  <!-- Shared ElfProgress module (update filename if yours is progress.js) -->
+  <script src="../shared/elf-progress.js"></script>
   <script>
     (() => {
       const GAME_ID = 'light-untangle';
-      const STORAGE_KEY = 'elf_games_progress';
+      const EXPECTED_TOKEN = 'bulb';
+      const BEST_KEY = 'elf_light_untangle_best';
+      const STAR_THRESHOLDS = [400, 1000, 2000];
 
-      // --- Progress & NFC Unlock Integration ---
-      function loadProgress() {
-        try {
-          return JSON.parse(localStorage.getItem(STORAGE_KEY)) || { unlocked: {}, scores: {} };
-        } catch {
-          return { unlocked: {}, scores: {} };
-        }
+      // --- Shared ElfProgress NFC & Star Integration ---
+      const preScanParams = new URLSearchParams(window.location.search);
+      const scannedToken = (preScanParams.get('token') || '').toLowerCase().trim();
+
+      if (window.ElfProgress && typeof ElfProgress.init === 'function') {
+        ElfProgress.init(GAME_ID, EXPECTED_TOKEN);
       }
 
-      function saveProgress(data) {
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-          if (window.ElfProgress && typeof window.ElfProgress.sync === 'function') {
-            window.ElfProgress.sync();
-          }
-        } catch (e) {
-          console.warn('Storage unavailable', e);
-        }
-      }
-
-      const progress = loadProgress();
-      const params = new URLSearchParams(window.location.search);
-      if (params.get('unlock') === GAME_ID || params.get('nfc') === '1') {
-        progress.unlocked[GAME_ID] = true;
-        saveProgress(progress);
+      if (scannedToken === EXPECTED_TOKEN) {
         document.getElementById('nfc-toast').classList.remove('hidden');
       }
 
-      let bestScore = progress.scores[GAME_ID] || 0;
+      let bestScore = 0;
+      try {
+        bestScore = parseInt(localStorage.getItem(BEST_KEY) || '0', 10) || 0;
+      } catch (e) {}
       document.getElementById('best-val').textContent = bestScore;
+
+      function saveBestScore(newBest) {
+        try {
+          localStorage.setItem(BEST_KEY, String(newBest));
+        } catch (e) {}
+      }
 
       // --- Web Audio Synthesizer (SFX + 8-Bit Deck the Halls) ---
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -359,53 +363,49 @@
         }
       };
 
-      // Note frequencies (F Major)
       const NOTE = {
-        F3: 174.61, G3: 196.00, A3: 220.00, Bb3: 233.08, C4: 261.63, D4: 293.66, E4: 329.63,
-        F4: 349.23, G4: 392.00, A4: 440.00, Bb4: 466.16, C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46
+        E3: 164.81, F3: 174.61, G3: 196.00, A3: 220.00, Bb3: 233.08,
+        C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.00,
+        A4: 440.00, Bb4: 466.16, B4: 493.88, C5: 523.25, D5: 587.33,
+        E5: 659.25, F5: 698.46
       };
 
-      // 8-bit Deck the Halls (Eighth-note steps: [leadFreq, bassFreq])
       const DECK_THE_HALLS = [
-        // Phrase 1: C5.. Bb4 A4 G4 | F4 G4 A4 F4
         [NOTE.C5, NOTE.F3], [0, 0], [NOTE.Bb4, NOTE.C4], [NOTE.A4, 0],
         [NOTE.G4, NOTE.F3], [0, 0], [NOTE.F4, NOTE.C4], [0, 0],
         [NOTE.G4, NOTE.Bb3], [0, 0], [NOTE.A4, NOTE.C4], [0, 0],
         [NOTE.F4, NOTE.F3], [0, 0], [0, NOTE.C4], [0, 0],
-        // Fa la la la la, la la la la
-        [NOTE.G4, NOTE.C4], [NOTE.A4, 0], [NOTE.Bb4, NOTE.E3 || 164.81], [NOTE.G4, 0],
+
+        [NOTE.G4, NOTE.C4], [NOTE.A4, 0], [NOTE.Bb4, NOTE.E3], [NOTE.G4, 0],
         [NOTE.A4, NOTE.F3], [0, 0], [NOTE.G4, NOTE.C4], [0, 0],
         [NOTE.F4, NOTE.Bb3], [0, 0], [NOTE.E4, NOTE.C4], [0, 0],
         [NOTE.F4, NOTE.F3], [0, 0], [0, 0], [0, 0],
 
-        // Phrase 2: C5.. Bb4 A4 G4 | F4 G4 A4 F4
         [NOTE.C5, NOTE.F3], [0, 0], [NOTE.Bb4, NOTE.C4], [NOTE.A4, 0],
         [NOTE.G4, NOTE.F3], [0, 0], [NOTE.F4, NOTE.C4], [0, 0],
         [NOTE.G4, NOTE.Bb3], [0, 0], [NOTE.A4, NOTE.C4], [0, 0],
         [NOTE.F4, NOTE.F3], [0, 0], [0, NOTE.C4], [0, 0],
-        // Fa la la la la, la la la la
-        [NOTE.G4, NOTE.C4], [NOTE.A4, 0], [NOTE.Bb4, 164.81], [NOTE.G4, 0],
+
+        [NOTE.G4, NOTE.C4], [NOTE.A4, 0], [NOTE.Bb4, NOTE.E3], [NOTE.G4, 0],
         [NOTE.A4, NOTE.F3], [0, 0], [NOTE.G4, NOTE.C4], [0, 0],
         [NOTE.F4, NOTE.Bb3], [0, 0], [NOTE.E4, NOTE.C4], [0, 0],
         [NOTE.F4, NOTE.F3], [0, 0], [0, 0], [0, 0],
 
-        // Phrase 3 (Bridge): G4.. A4 Bb4 G4 | A4.. Bb4 C5 G4
         [NOTE.G4, NOTE.C4], [0, 0], [NOTE.A4, NOTE.G3], [NOTE.Bb4, 0],
         [NOTE.G4, NOTE.C4], [0, 0], [0, NOTE.G3], [0, 0],
         [NOTE.A4, NOTE.F3], [0, 0], [NOTE.Bb4, NOTE.C4], [NOTE.C5, 0],
         [NOTE.G4, NOTE.C4], [0, 0], [0, 0], [0, 0],
-        // A4 B4 C5 D5 E5 F5 | E5 D5 C5
-        [NOTE.A4, NOTE.F3], [NOTE.B4 || 493.88, 0], [NOTE.C5, NOTE.C4], [0, 0],
+
+        [NOTE.A4, NOTE.F3], [NOTE.B4, 0], [NOTE.C5, NOTE.C4], [0, 0],
         [NOTE.D5, NOTE.G3], [NOTE.E5, 0], [NOTE.F5, NOTE.C4], [0, 0],
         [NOTE.E5, NOTE.G3], [0, 0], [NOTE.D5, NOTE.G3], [0, 0],
         [NOTE.C5, NOTE.C4], [0, 0], [0, 0], [0, 0],
 
-        // Phrase 4: C5.. Bb4 A4 G4 | F4 G4 A4 F4
         [NOTE.C5, NOTE.F3], [0, 0], [NOTE.Bb4, NOTE.C4], [NOTE.A4, 0],
         [NOTE.G4, NOTE.F3], [0, 0], [NOTE.F4, NOTE.C4], [0, 0],
         [NOTE.G4, NOTE.Bb3], [0, 0], [NOTE.A4, NOTE.C4], [0, 0],
         [NOTE.F4, NOTE.F3], [0, 0], [0, NOTE.C4], [0, 0],
-        // D5 D5 D5 D5 C5.. Bb4 A4 | G4 F4
+
         [NOTE.D5, NOTE.Bb3], [NOTE.D5, 0], [NOTE.D5, NOTE.Bb3], [NOTE.D5, 0],
         [NOTE.C5, NOTE.F3], [0, 0], [NOTE.Bb4, NOTE.A3], [NOTE.A4, 0],
         [NOTE.G4, NOTE.C4], [0, 0], [0, NOTE.C4], [0, 0],
@@ -433,7 +433,7 @@
         if (!musicEnabled) return;
         ensureAudio();
         stepIndex = 0;
-        const stepMs = 155; // Brisk 8-bit holiday tempo
+        const stepMs = 155;
         musicTimer = setInterval(() => {
           if (!running || !musicEnabled) return;
           const [lead, bass] = DECK_THE_HALLS[stepIndex % DECK_THE_HALLS.length];
@@ -671,8 +671,7 @@
         if (score > bestScore) {
           bestScore = score;
           document.getElementById('best-val').textContent = bestScore;
-          progress.scores[GAME_ID] = bestScore;
-          saveProgress(progress);
+          saveBestScore(bestScore);
         }
 
         boardSolvedAnim = 0.65;
@@ -854,6 +853,15 @@
         stopMusic();
         sfx.lose();
         syncDiffButtons();
+
+        // Award 1-3 stars & unlock "bulb" trophy token via shared ElfProgress
+        let starsEarned = 1;
+        if (window.ElfProgress && typeof ElfProgress.awardStars === 'function') {
+          starsEarned = ElfProgress.awardStars(GAME_ID, score, STAR_THRESHOLDS);
+        }
+
+        const starStr = '⭐'.repeat(starsEarned) + '☆'.repeat(3 - starsEarned);
+        document.getElementById('earned-stars').textContent = starStr;
         document.getElementById('final-stats').textContent =
           `Circuits Restored: ${level - 1}  •  Final Score: ${score}`;
         document.getElementById('gameover-overlay').classList.remove('hidden');
