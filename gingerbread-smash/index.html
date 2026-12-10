@@ -133,73 +133,6 @@
       cursor: crosshair;
     }
 
-    /* Bottom Gunner Weapon Bar */
-    .weapon-dock {
-      position: absolute;
-      bottom: 22px;
-      left: 24px;
-      right: 24px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      pointer-events: none;
-      z-index: 6;
-    }
-
-    .gun-badge {
-      background: rgba(11, 25, 44, 0.84);
-      border: 1px solid rgba(255, 255, 255, 0.25);
-      border-radius: 12px;
-      padding: 7px 11px;
-      font-size: 0.76rem;
-      font-weight: 700;
-      color: #e2e8f0;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
-    }
-
-    .gun-badge strong {
-      color: var(--gold);
-      display: block;
-      font-size: 0.82rem;
-    }
-
-    .bomb-btn {
-      pointer-events: auto;
-      position: relative;
-      overflow: hidden;
-      background: rgba(16, 36, 62, 0.9);
-      color: #94a3b8;
-      border: 2px solid rgba(255, 255, 255, 0.25);
-      border-radius: 14px;
-      padding: 9px 14px;
-      font-size: 0.84rem;
-      font-weight: 800;
-      cursor: pointer;
-      min-width: 156px;
-      text-align: center;
-      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
-      transition: transform 0.1s ease, border-color 0.2s ease;
-    }
-
-    .bomb-btn.ready {
-      background: linear-gradient(135deg, #ef476f, #d62828);
-      color: #ffffff;
-      border-color: var(--gold);
-      box-shadow: 0 0 18px rgba(239, 71, 111, 0.65);
-    }
-
-    .bomb-btn.armed {
-      background: linear-gradient(135deg, #ffd166, #f77f00);
-      color: #1f130c;
-      border-color: #ffffff;
-      box-shadow: 0 0 22px rgba(255, 209, 102, 0.9);
-      transform: scale(1.04);
-    }
-
-    .bomb-btn:active {
-      transform: scale(0.95);
-    }
-
     .overlay {
       position: absolute;
       inset: 12px;
@@ -394,15 +327,6 @@
   <div id="canvas-wrap">
     <canvas id="gameCanvas" width="460" height="640"></canvas>
 
-    <!-- Bottom Gunner Controls -->
-    <div id="weapon-dock" class="weapon-dock hidden">
-      <div class="gun-badge">
-        <strong>🍬 CANDY CANE MG</strong>
-        Lead shots • 3 hits to smash
-      </div>
-      <button id="gumdrop-btn" class="bomb-btn" type="button">💣 GUMDROP (8.0s)</button>
-    </div>
-
     <!-- Start Screen -->
     <div id="start-overlay" class="overlay">
       <div id="nfc-toast" class="badge-toast hidden">🚁 NFC Elf Copter Trophy Unlocked!</div>
@@ -410,8 +334,8 @@
       <p>Dive through the Elf Copter into the belly turret! Smash <strong>15 / 35 / 60 Burnt Gingerbread Men</strong> for all 3 stars.</p>
 
       <div class="controls-card">
-        <div>🍬 <strong>Candy Cane Machine Gun:</strong> Tap or hold ahead of moving runners—shots take time to fall, and burnt men take <strong>3 hits</strong>!</div>
-        <div style="margin-top: 4px;">💣 <strong>Explosive Gumdrop Mortar:</strong> Tap the bottom button when charged, then tap the snow to lob a high-explosive blast!</div>
+        <div>🎯 <strong>Left Thumb / Drag to Aim:</strong> The crosshair floats <strong>above your finger</strong> so you always see your target clearly.</div>
+        <div style="margin-top: 4px;">🔫 <strong>Right Thumb Fire Circle:</strong> Tap/hold the <strong>top half (3 Candy Canes)</strong> for the 3-hit machine gun, or tap the <strong>bottom half (Gumdrop)</strong> when charged to lob an explosive blast!</div>
       </div>
 
       <div class="legend-grid">
@@ -646,8 +570,16 @@
 
       const canvas = document.getElementById('gameCanvas');
       const ctx = canvas.getContext('2d');
-      const gumdropBtn = document.getElementById('gumdrop-btn');
-      const weaponDock = document.getElementById('weapon-dock');
+
+      // Split-Circle Dual-Weapon Fire Pad geometry (Bottom-Right Corner)
+      const FIRE_PAD = {
+        x: canvas.width - 74,
+        y: canvas.height - 82,
+        r: 56
+      };
+
+      // Crosshair floats above the aiming finger so the thumb never blocks the view
+      const AIM_FINGER_OFFSET_Y = 72;
 
       let currentDiff = 'medium';
       let running = false;
@@ -660,27 +592,31 @@
       let shakeTimer = 0;
       let rotorAngle = 0;
 
-      // Top-down Drone Dive-Through Camera Transition (0 = high above copter -> 1 = inside gunner screen)
+      // Top-down Drone Dive-Through Camera Transition
       let diveProgress = 1;
       const DIVE_DURATION = 1.15;
 
-      // Gunner Sight & Sway
-      let aimPos = { x: canvas.width * 0.5, y: canvas.height * 0.45, active: false };
-      let isFiring = false;
+      // Dual-Finger Multi-Touch State
+      let aimPointerId = null;
+      let firePointerId = null;
+      let fingerTouchPos = null; // Where the aiming finger actually rests on screen
+      let aimPos = { x: canvas.width * 0.5, y: canvas.height * 0.42 };
+      let isFiringMG = false;
+      let mgPressFlash = 0;
+      let bombPressFlash = 0;
       let mgCooldown = 0;
       let barrelToggle = false;
 
       // Secondary Cooldown Weapon: Explosive Gumdrop Mortar
       let gumdropTimer = 0;
-      let gumdropArmed = false;
 
-      let runners = [];      // Gingerbread men (burnt = 3 HP, sweet = friendly)
-      let candyRounds = [];  // Candy cane machine gun lobbed darts
-      let gumdropBombs = []; // High-arc explosive gumdrop rounds
-      let shockwaves = [];   // Expanding explosion rings
-      let splats = [];       // Ground splatters
-      let particles = [];    // Crumb & sugar sparks
-      let popups = [];       // Floating score callouts
+      let runners = [];
+      let candyRounds = [];
+      let gumdropBombs = [];
+      let shockwaves = [];
+      let splats = [];
+      let particles = [];
+      let popups = [];
       let snowflakes = [];
       let lastTime = 0;
 
@@ -715,30 +651,22 @@
         }
       }
 
-      function updateGumdropButton() {
-        if (gumdropTimer <= 0) {
-          gumdropBtn.classList.add('ready');
-          gumdropBtn.classList.toggle('armed', gumdropArmed);
-          gumdropBtn.textContent = gumdropArmed ? '🎯 TAP TO LOB BOMB!' : '💣 GUMDROP READY!';
-        } else {
-          gumdropBtn.classList.remove('ready', 'armed');
-          gumdropBtn.textContent = `💣 GUMDROP (${gumdropTimer.toFixed(1)}s)`;
-        }
+      function clampAim(x, y) {
+        return {
+          x: Math.min(canvas.width - 24, Math.max(24, x)),
+          y: Math.min(canvas.height - 74, Math.max(66, y))
+        };
       }
 
-      gumdropBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        if (!running || diveProgress < 1 || gumdropTimer > 0) return;
-        gumdropArmed = !gumdropArmed;
-        updateGumdropButton();
-      });
+      function updateAimFromFinger(fx, fy) {
+        fingerTouchPos = { x: fx, y: fy };
+        const shifted = clampAim(fx, fy - AIM_FINGER_OFFSET_Y);
+        aimPos.x = shifted.x;
+        aimPos.y = shifted.y;
+      }
 
-      // Fire Candy Cane Machine Gun round (fast lob with travel delay so player must lead target)
-      function fireCandyCaneRound(tx, ty) {
-        const clampedY = Math.min(canvas.height - 68, Math.max(66, ty));
-        const clampedX = Math.min(canvas.width - 22, Math.max(22, tx));
-        aimPos = { x: clampedX, y: clampedY, active: true };
-
+      // Fire Candy Cane Machine Gun round toward the current crosshair
+      function fireCandyCaneRound() {
         barrelToggle = !barrelToggle;
         const muzzleX = canvas.width * 0.5 + (barrelToggle ? -34 : 34);
         const muzzleY = canvas.height - 14;
@@ -746,36 +674,34 @@
         candyRounds.push({
           sx: muzzleX,
           sy: muzzleY,
-          tx: clampedX,
-          ty: clampedY,
+          tx: aimPos.x,
+          ty: aimPos.y,
           t: 0,
-          dur: 0.28, // Flight time in seconds — requires leading moving targets!
+          dur: 0.28,
           spin: Math.random() * Math.PI * 2
         });
+        mgPressFlash = 0.12;
         sfx.mgShoot();
       }
 
-      // Launch High-Explosive Gumdrop Mortar (higher arc, longer hang time, massive blast)
-      function launchExplosiveGumdrop(tx, ty) {
+      // Launch High-Explosive Gumdrop Mortar onto the current crosshair
+      function launchExplosiveGumdrop() {
         const cfg = DIFFICULTY[currentDiff];
-        const clampedY = Math.min(canvas.height - 72, Math.max(72, ty));
-        const clampedX = Math.min(canvas.width - 28, Math.max(28, tx));
-        aimPos = { x: clampedX, y: clampedY, active: true };
+        if (gumdropTimer > 0) return;
 
         const color = GUMDROP_COLORS[Math.floor(Math.random() * GUMDROP_COLORS.length)];
         gumdropBombs.push({
           sx: canvas.width * 0.5,
           sy: canvas.height - 10,
-          tx: clampedX,
-          ty: clampedY,
+          tx: aimPos.x,
+          ty: aimPos.y,
           t: 0,
-          dur: 0.62, // High lob hang-time
+          dur: 0.62,
           color
         });
 
-        gumdropArmed = false;
         gumdropTimer = cfg.bombCd;
-        updateGumdropButton();
+        bombPressFlash = 0.22;
         sfx.lobLaunch();
       }
 
@@ -787,45 +713,107 @@
         };
       }
 
+      function isInsideFirePad(pt) {
+        return Math.hypot(pt.x - FIRE_PAD.x, pt.y - FIRE_PAD.y) <= FIRE_PAD.r + 14;
+      }
+
       canvas.addEventListener('pointerdown', (e) => {
         if (!running || diveProgress < 1) return;
         e.preventDefault();
-        const pt = getCanvasCoords(e.clientX, e.clientY);
-        aimPos = { x: pt.x, y: pt.y, active: true };
+        try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
 
-        // Right-click or armed Gumdrop button fires the explosive gumdrop mortar
-        if (gumdropArmed || (e.button === 2 && gumdropTimer <= 0)) {
-          launchExplosiveGumdrop(pt.x, pt.y);
+        const pt = getCanvasCoords(e.clientX, e.clientY);
+
+        // Right-click desktop shortcut for Gumdrop Bomb
+        if (e.button === 2) {
+          if (gumdropTimer <= 0) launchExplosiveGumdrop();
+          else addPopup(FIRE_PAD.x, FIRE_PAD.y - 68, `⏳ ${gumdropTimer.toFixed(1)}s`, '#ffd166');
           return;
         }
 
-        isFiring = true;
-        if (mgCooldown <= 0) {
-          fireCandyCaneRound(pt.x, pt.y);
-          mgCooldown = 0.14;
+        // Check if this finger tapped the Split-Circle Fire Button
+        if (isInsideFirePad(pt)) {
+          firePointerId = e.pointerId;
+          if (pt.y <= FIRE_PAD.y) {
+            // Top half: 3 Candy Canes -> Machine Gun
+            isFiringMG = true;
+            if (mgCooldown <= 0) {
+              fireCandyCaneRound();
+              mgCooldown = 0.14;
+            }
+          } else {
+            // Bottom half: Explosive Gumdrop Bomb
+            isFiringMG = false;
+            if (gumdropTimer <= 0) {
+              launchExplosiveGumdrop();
+            } else {
+              addPopup(FIRE_PAD.x, FIRE_PAD.y - 68, `⏳ ${gumdropTimer.toFixed(1)}s`, '#ffd166');
+            }
+          }
+          return;
         }
-      });
 
-      canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+        // Otherwise, assign this finger to Aiming (reticle floats above finger)
+        aimPointerId = e.pointerId;
+        updateAimFromFinger(pt.x, pt.y);
+      });
 
       canvas.addEventListener('pointermove', (e) => {
         if (!running) return;
         const pt = getCanvasCoords(e.clientX, e.clientY);
-        aimPos.x = pt.x;
-        aimPos.y = pt.y;
-        aimPos.active = true;
+
+        if (e.pointerId === aimPointerId) {
+          updateAimFromFinger(pt.x, pt.y);
+        } else if (e.pointerId === firePointerId) {
+          // Allow sliding between top half (MG) and bottom half (Gumdrop) on the fire circle
+          if (isInsideFirePad(pt)) {
+            if (pt.y <= FIRE_PAD.y) {
+              isFiringMG = true;
+            } else {
+              isFiringMG = false;
+              if (gumdropTimer <= 0) launchExplosiveGumdrop();
+            }
+          } else {
+            isFiringMG = false;
+          }
+        } else if (e.pointerType === 'mouse' && aimPointerId === null) {
+          // Smooth desktop mouse hover aiming without offset
+          fingerTouchPos = null;
+          const clamped = clampAim(pt.x, pt.y);
+          aimPos.x = clamped.x;
+          aimPos.y = clamped.y;
+        }
       });
 
-      window.addEventListener('pointerup', () => { isFiring = false; });
-      window.addEventListener('pointercancel', () => { isFiring = false; });
+      function releasePointer(e) {
+        if (e.pointerId === aimPointerId) {
+          aimPointerId = null;
+          fingerTouchPos = null;
+        }
+        if (e.pointerId === firePointerId) {
+          firePointerId = null;
+          isFiringMG = false;
+        }
+      }
 
+      canvas.addEventListener('pointerup', releasePointer);
+      canvas.addEventListener('pointercancel', releasePointer);
+      canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+      // Keyboard fallback for desktop testing
       window.addEventListener('keydown', (e) => {
         if (!running || diveProgress < 1) return;
-        if (e.key === ' ' && gumdropTimer <= 0) {
+        if (e.key === ' ') {
           e.preventDefault();
-          gumdropArmed = !gumdropArmed;
-          updateGumdropButton();
+          isFiringMG = true;
+        } else if ((e.key === 'b' || e.key === 'B') && gumdropTimer <= 0) {
+          e.preventDefault();
+          launchExplosiveGumdrop();
         }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.key === ' ') isFiringMG = false;
       });
 
       function spawnRunner() {
@@ -879,7 +867,6 @@
                 addPopup(r.x, r.y - 24, `HIT! (${r.hp}/3)`, '#ffd166');
               }
             } else {
-              // Hit a sweet gingerbread villager!
               combo = 0;
               score = Math.max(0, score - 30);
               sfx.oops();
@@ -891,7 +878,7 @@
               }
               runners.splice(i, 1);
             }
-            break; // Single-target candy cane dart
+            break;
           }
         }
 
@@ -964,32 +951,25 @@
         elapsed += dt;
         rotorAngle += dt * 42;
 
-        // Zoom from above the helicopter down through the rotor disc into the Gunner Camera
         if (diveProgress < 1) {
           diveProgress = Math.min(1, diveProgress + dt / DIVE_DURATION);
-          if (diveProgress >= 1) {
-            weaponDock.classList.remove('hidden');
-            updateGumdropButton();
-          }
           return;
         }
 
         if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - dt);
+        if (mgPressFlash > 0) mgPressFlash = Math.max(0, mgPressFlash - dt);
+        if (bombPressFlash > 0) bombPressFlash = Math.max(0, bombPressFlash - dt);
 
-        // Cooldown for Explosive Gumdrop Mortar
         if (gumdropTimer > 0) {
           gumdropTimer = Math.max(0, gumdropTimer - dt);
-          updateGumdropButton();
         }
 
-        // Candy Cane Machine Gun rapid-fire
         if (mgCooldown > 0) mgCooldown = Math.max(0, mgCooldown - dt);
-        if (isFiring && mgCooldown <= 0) {
-          fireCandyCaneRound(aimPos.x, aimPos.y);
+        if (isFiringMG && mgCooldown <= 0) {
+          fireCandyCaneRound();
           mgCooldown = 0.14;
         }
 
-        // Spawn gingerbread men
         spawnTimer -= dt;
         if (spawnTimer <= 0) {
           spawnRunner();
@@ -997,7 +977,6 @@
           spawnTimer = currentGap * (0.75 + Math.random() * 0.5);
         }
 
-        // Update Candy Cane Machine Gun lobbed darts
         for (let i = candyRounds.length - 1; i >= 0; i--) {
           const rd = candyRounds[i];
           rd.t += dt / rd.dur;
@@ -1008,7 +987,6 @@
           }
         }
 
-        // Update High-Arc Explosive Gumdrop Mortar rounds
         for (let i = gumdropBombs.length - 1; i >= 0; i--) {
           const gb = gumdropBombs[i];
           gb.t += dt / gb.dur;
@@ -1023,7 +1001,6 @@
           }
         }
 
-        // Update running gingerbread men
         const villageDoorY = canvas.height - 68;
         for (let i = runners.length - 1; i >= 0; i--) {
           const r = runners[i];
@@ -1056,7 +1033,6 @@
           }
         }
 
-        // Update shockwaves, splats, particles, popups, snow
         for (let i = shockwaves.length - 1; i >= 0; i--) {
           shockwaves[i].life -= dt;
           if (shockwaves[i].life <= 0) shockwaves.splice(i, 1);
@@ -1103,13 +1079,11 @@
         ctx.fillStyle = snowGrad;
         ctx.fillRect(0, 0, w, h);
 
-        // Village cobblestone walkways
         ctx.fillStyle = 'rgba(148, 163, 184, 0.24)';
         ctx.fillRect(w * 0.22 - 22, 60, 44, h - 120);
         ctx.fillRect(w * 0.50 - 26, 60, 52, h - 120);
         ctx.fillRect(w * 0.78 - 22, 60, 44, h - 120);
 
-        // Top Pine Forest & Burnt Oven Gate
         ctx.fillStyle = '#1b4332';
         ctx.fillRect(0, 0, w, 64);
         for (let tx = 12; tx < w; tx += 36) {
@@ -1132,7 +1106,6 @@
         ctx.roundRect(w * 0.5 - 34, 28, 68, 36, [18, 18, 2, 2]);
         ctx.fill();
 
-        // Bottom Gingerbread Bakery Sanctuary Wall
         const wallY = h - 66;
         ctx.fillStyle = '#8d5524';
         ctx.fillRect(0, wallY, w, 66);
@@ -1245,7 +1218,6 @@
 
         ctx.restore();
 
-        // 3-Pip Health Bar above Burnt Gingerbread Men
         if (r.isBurnt) {
           const barW = 28;
           const startX = r.x - barW / 2;
@@ -1260,22 +1232,18 @@
         }
       }
 
-      // Draw Candy Cane Machine Gun Lobbed Dart
       function drawCandyCaneRound(rd) {
-        // Parabolic arc height makes the shot visibly lob through the air
         const arcLift = Math.sin(rd.t * Math.PI) * 34;
         const x = rd.sx + (rd.tx - rd.sx) * rd.t;
         const y = rd.sy + (rd.ty - rd.sy) * rd.t - arcLift;
         const scale = 1.45 - rd.t * 0.6;
 
-        // Ground lead-indicator ring
         ctx.strokeStyle = 'rgba(239, 71, 111, 0.55)';
         ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.arc(rd.tx, rd.ty, 14 * (1 - rd.t * 0.65), 0, Math.PI * 2);
         ctx.stroke();
 
-        // Spinning Red & White Candy Cane Dart
         ctx.save();
         ctx.translate(x, y);
         ctx.scale(scale, scale);
@@ -1292,14 +1260,12 @@
         ctx.restore();
       }
 
-      // Draw High-Arc Explosive Gumdrop Mortar Round
       function drawGumdropBomb(gb) {
         const arcLift = Math.sin(gb.t * Math.PI) * 95;
         const x = gb.sx + (gb.tx - gb.sx) * gb.t;
         const y = gb.sy + (gb.ty - gb.sy) * gb.t - arcLift;
         const scale = 1.9 - gb.t * 0.75;
 
-        // Ground blast radius warning ring & shrinking lock-on circle
         ctx.strokeStyle = 'rgba(239, 71, 111, 0.45)';
         ctx.setLineDash([6, 4]);
         ctx.lineWidth = 2;
@@ -1314,7 +1280,6 @@
         ctx.arc(gb.tx, gb.ty, 78 * (1 - gb.t * 0.85), 0, Math.PI * 2);
         ctx.stroke();
 
-        // Giant Gumdrop Warhead
         ctx.save();
         ctx.translate(x, y);
         ctx.scale(scale, scale);
@@ -1337,9 +1302,7 @@
         ctx.restore();
       }
 
-      // Draw Top-Down Helicopter during the initial dive-through zoom
       function drawTopDownHelicopterOverlay(w, h, progress) {
-        // Eased dive curve: zooms from 1x up to 6.5x as camera passes right through the rotor hub
         const ease = progress * progress * (3 - 2 * progress);
         const zoom = 1 + Math.pow(ease, 1.8) * 5.8;
         const alpha = progress < 0.72 ? 1 : Math.max(0, 1 - (progress - 0.72) / 0.28);
@@ -1349,19 +1312,16 @@
         ctx.translate(w * 0.5, h * 0.5);
         ctx.scale(zoom, zoom);
 
-        // Ground drop shadow offset
         ctx.fillStyle = 'rgba(15, 23, 42, 0.24)';
         ctx.beginPath();
         ctx.ellipse(26, 36, 46, 22, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        // Tail boom & candy-cane tail rotor
         ctx.fillStyle = '#06d6a0';
         ctx.fillRect(-6, 22, 12, 48);
         ctx.fillStyle = '#ef476f';
         ctx.fillRect(-16, 62, 32, 7);
 
-        // Twin Candy Cane Machine Gun pods mounted on the skids
         ctx.strokeStyle = '#ffd166';
         ctx.lineWidth = 4;
         ctx.beginPath();
@@ -1376,7 +1336,6 @@
         ctx.fillRect(-31, -30, 6, 5);
         ctx.fillRect(25, -30, 6, 5);
 
-        // Top-Down Elf Copter Fuselage
         ctx.fillStyle = '#d62828';
         ctx.strokeStyle = '#ffd166';
         ctx.lineWidth = 3;
@@ -1385,13 +1344,11 @@
         ctx.fill();
         ctx.stroke();
 
-        // Glass Canopy looking down at Elf Gunner
         ctx.fillStyle = '#90e0ef';
         ctx.beginPath();
         ctx.ellipse(0, -10, 15, 14, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        // Spinning Main Rotor Blades
         ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
         ctx.beginPath();
         ctx.arc(0, 0, 74, 0, Math.PI * 2);
@@ -1412,9 +1369,121 @@
         ctx.restore();
       }
 
-      // Draw Gunner Screen HUD (Looking straight down through the belly turret)
+      // Draw a mini striped candy cane icon inside the top half of the Fire Circle
+      function drawMiniCandyCane(x, y, angle) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(angle);
+
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(0, 11);
+        ctx.lineTo(0, -5);
+        ctx.arc(4.5, -5, 4.5, Math.PI, 0, false);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#ef476f';
+        ctx.lineWidth = 5;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(0, 11);
+        ctx.lineTo(0, -5);
+        ctx.arc(4.5, -5, 4.5, Math.PI, 0, false);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+
+      // Draw the Split-Circle Dual-Weapon Fire Control (Top: 3 Candy Canes | Bottom: Gumdrop Bomb)
+      function drawSplitFireCircle() {
+        const cfg = DIFFICULTY[currentDiff];
+        const { x, y, r } = FIRE_PAD;
+        const bombReady = gumdropTimer <= 0;
+        const chargeRatio = bombReady ? 1 : Math.max(0, 1 - gumdropTimer / cfg.bombCd);
+
+        ctx.save();
+
+        // Outer drop shadow
+        ctx.fillStyle = 'rgba(8, 19, 38, 0.45)';
+        ctx.beginPath();
+        ctx.arc(x, y + 4, r + 3, 0, Math.PI * 2);
+        ctx.fill();
+
+        // --- TOP HALF: 3 Candy Canes (Machine Gun) ---
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(x, y, r, Math.PI, 0, false);
+        ctx.closePath();
+        ctx.fillStyle = (isFiringMG || mgPressFlash > 0)
+          ? 'rgba(239, 71, 111, 0.92)'
+          : 'rgba(13, 31, 61, 0.88)';
+        ctx.fill();
+        ctx.clip();
+
+        // Draw 3 Candy Canes fanned out in the top semicircle
+        drawMiniCandyCane(x - 20, y - 16, -0.28);
+        drawMiniCandyCane(x - 2,  y - 22, 0);
+        drawMiniCandyCane(x + 16, y - 16, 0.28);
+        ctx.restore();
+
+        // --- BOTTOM HALF: Explosive Gumdrop Bomb ---
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI, false);
+        ctx.closePath();
+        ctx.fillStyle = bombPressFlash > 0
+          ? 'rgba(255, 209, 102, 0.95)'
+          : (bombReady ? 'rgba(6, 214, 160, 0.88)' : 'rgba(15, 28, 52, 0.88)');
+        ctx.fill();
+        ctx.clip();
+
+        // Cooldown fill bar inside bottom half when recharging
+        if (!bombReady) {
+          ctx.fillStyle = 'rgba(255, 209, 102, 0.28)';
+          const fillH = r * chargeRatio;
+          ctx.fillRect(x - r, y + r - fillH, r * 2, fillH);
+        }
+
+        // Gumdrop Dome Icon in Bottom Half
+        ctx.fillStyle = bombReady ? '#ef476f' : 'rgba(239, 71, 111, 0.45)';
+        ctx.strokeStyle = bombReady ? '#ffd166' : 'rgba(255, 255, 255, 0.35)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(x - 13, y + 32);
+        ctx.quadraticCurveTo(x - 12, y + 11, x, y + 11);
+        ctx.quadraticCurveTo(x + 12, y + 11, x + 13, y + 32);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Cooldown countdown text if charging
+        if (!bombReady) {
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 12px monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(`${gumdropTimer.toFixed(1)}s`, x, y + 27);
+        }
+        ctx.restore();
+
+        // Horizontal Divider Line & Outer Gold Ring
+        ctx.strokeStyle = '#ffd166';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(x - r, y);
+        ctx.lineTo(x + r, y);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
       function drawGunnerScreenHUD(w, h) {
-        // Subtle rotor blade tips sweeping across the top corners of the gunner screen
+        // Subtle rotor tips sweeping across top corners
         ctx.save();
         ctx.translate(w * 0.5, -40);
         ctx.rotate(rotorAngle * 0.65);
@@ -1428,14 +1497,10 @@
         ctx.strokeStyle = 'rgba(6, 214, 160, 0.72)';
         ctx.lineWidth = 2.5;
 
-        // Top-Left
         ctx.beginPath();
         ctx.moveTo(pad, pad + len); ctx.lineTo(pad, pad); ctx.lineTo(pad + len, pad);
-        // Top-Right
         ctx.moveTo(w - pad - len, pad); ctx.lineTo(w - pad, pad); ctx.lineTo(w - pad, pad + len);
-        // Bottom-Left
         ctx.moveTo(pad, h - pad - len); ctx.lineTo(pad, h - pad); ctx.lineTo(pad + len, h - pad);
-        // Bottom-Right
         ctx.moveTo(w - pad - len, h - pad); ctx.lineTo(w - pad, h - pad); ctx.lineTo(w - pad, h - pad - len);
         ctx.stroke();
 
@@ -1450,26 +1515,50 @@
         ctx.textAlign = 'left';
         ctx.fillText('● ELF-CAM ALT 120FT', pad + 16, pad + 20);
 
-        // Active Crosshair Reticle
-        if (aimPos.active) {
+        // If aiming with a finger, show subtle anchor ring at finger & tether up to crosshair
+        if (fingerTouchPos) {
           ctx.save();
-          ctx.translate(aimPos.x, aimPos.y);
-          ctx.strokeStyle = gumdropArmed ? '#ffd166' : 'rgba(239, 71, 111, 0.9)';
-          ctx.lineWidth = 2.2;
-          const r = gumdropArmed ? 34 : 18;
-
+          ctx.strokeStyle = 'rgba(255, 209, 102, 0.45)';
+          ctx.setLineDash([4, 4]);
+          ctx.lineWidth = 1.6;
           ctx.beginPath();
-          ctx.arc(0, 0, r, 0, Math.PI * 2);
+          ctx.moveTo(fingerTouchPos.x, fingerTouchPos.y);
+          ctx.lineTo(aimPos.x, aimPos.y);
           ctx.stroke();
+          ctx.setLineDash([]);
 
           ctx.beginPath();
-          ctx.moveTo(-r - 7, 0); ctx.lineTo(-r + 5, 0);
-          ctx.moveTo(r - 5, 0); ctx.lineTo(r + 7, 0);
-          ctx.moveTo(0, -r - 7); ctx.lineTo(0, -r + 5);
-          ctx.moveTo(0, r - 5); ctx.lineTo(0, r + 7);
+          ctx.arc(fingerTouchPos.x, fingerTouchPos.y, 12, 0, Math.PI * 2);
           ctx.stroke();
           ctx.restore();
         }
+
+        // Crosshair Reticle (Always visible above your finger!)
+        ctx.save();
+        ctx.translate(aimPos.x, aimPos.y);
+        ctx.strokeStyle = isFiringMG ? '#ffd166' : 'rgba(239, 71, 111, 0.95)';
+        ctx.lineWidth = 2.4;
+        const r = 20;
+
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffd166';
+        ctx.beginPath();
+        ctx.arc(0, 0, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(-r - 8, 0); ctx.lineTo(-r + 5, 0);
+        ctx.moveTo(r - 5, 0); ctx.lineTo(r + 8, 0);
+        ctx.moveTo(0, -r - 8); ctx.lineTo(0, -r + 5);
+        ctx.moveTo(0, r - 5); ctx.lineTo(0, r + 8);
+        ctx.stroke();
+        ctx.restore();
+
+        // Bottom-Right Split-Circle Fire Button
+        drawSplitFireCircle();
       }
 
       function draw() {
@@ -1481,7 +1570,6 @@
           ctx.translate((Math.random() - 0.5) * 9, (Math.random() - 0.5) * 9);
         }
 
-        // Camera zoom-in effect during the initial dive through the helicopter
         if (diveProgress < 1) {
           const zoomScale = 0.86 + 0.14 * diveProgress;
           ctx.translate(w * 0.5, h * 0.5);
@@ -1491,7 +1579,6 @@
 
         drawSnowVillageBackground(w, h);
 
-        // Ground splatters
         splats.forEach(sp => {
           ctx.globalAlpha = Math.max(0, (sp.life / sp.maxLife) * 0.7);
           ctx.fillStyle = sp.color;
@@ -1501,10 +1588,8 @@
         });
         ctx.globalAlpha = 1;
 
-        // Gingerbread runners sorted top-to-bottom
         runners.sort((a, b) => a.y - b.y).forEach(drawGingerbreadPerson);
 
-        // Expanding explosion shockwaves
         shockwaves.forEach(sw => {
           const prog = 1 - sw.life / sw.maxLife;
           ctx.globalAlpha = Math.max(0, 1 - prog);
@@ -1516,11 +1601,9 @@
         });
         ctx.globalAlpha = 1;
 
-        // Candy Cane Machine Gun darts & High-Arc Gumdrop Bombs
         candyRounds.forEach(drawCandyCaneRound);
         gumdropBombs.forEach(drawGumdropBomb);
 
-        // Particles
         particles.forEach(p => {
           ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
           ctx.fillStyle = p.color;
@@ -1530,7 +1613,6 @@
         });
         ctx.globalAlpha = 1;
 
-        // Gentle Snowflakes
         ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
         snowflakes.forEach(s => {
           ctx.beginPath();
@@ -1538,7 +1620,6 @@
           ctx.fill();
         });
 
-        // Floating Score Popups
         popups.forEach(p => {
           ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
           ctx.font = 'bold 16px sans-serif';
@@ -1551,7 +1632,6 @@
         });
         ctx.globalAlpha = 1;
 
-        // Render Top-Down Copter during dive-in, then transition into the Gunner Camera HUD
         if (diveProgress < 1) {
           drawTopDownHelicopterOverlay(w, h, diveProgress);
         } else {
@@ -1583,10 +1663,13 @@
         spawnTimer = 0.2;
         shakeTimer = 0;
         mgCooldown = 0;
-        isFiring = false;
+        isFiringMG = false;
+        aimPointerId = null;
+        firePointerId = null;
+        fingerTouchPos = null;
+        aimPos = { x: canvas.width * 0.5, y: canvas.height * 0.42 };
         gumdropTimer = 0;
-        gumdropArmed = false;
-        diveProgress = 0; // Start above the helicopter and dive through!
+        diveProgress = 0;
 
         runners = [];
         candyRounds = [];
@@ -1598,7 +1681,6 @@
 
         initSnow();
         updateHud();
-        weaponDock.classList.add('hidden');
 
         document.getElementById('start-overlay').classList.add('hidden');
         document.getElementById('gameover-overlay').classList.add('hidden');
@@ -1612,10 +1694,11 @@
 
       function endGame() {
         running = false;
-        isFiring = false;
+        isFiringMG = false;
+        aimPointerId = null;
+        firePointerId = null;
         stopMusic();
         syncDiffButtons();
-        weaponDock.classList.add('hidden');
 
         const finalScore = Math.floor(score);
         if (finalScore > bestScore) {
@@ -1630,7 +1713,7 @@
         else if (smashedCount >= SMASH_STAR_THRESHOLDS[0]) starsEarned = 1;
 
         if (window.ElfProgress && typeof ElfProgress.awardStars === 'function') {
-          const reported = ElfProgress.awardStars(GAME_ID, smashedCount, SMASH_STAR_THRESHOLDS);
+          const reported = ElfProgress.awardStars(GAME_ID, smashedCount, STAGE_STAR_THRESHOLDS);
           if (typeof reported === 'number' && reported > starsEarned) {
             starsEarned = reported;
           }
@@ -1658,7 +1741,6 @@
       document.getElementById('retry-btn').addEventListener('click', startGame);
 
       initSnow();
-      // Draw initial preview frame showing the Elf Copter hovering above the village
       diveProgress = 0.08;
       draw();
       diveProgress = 1;
