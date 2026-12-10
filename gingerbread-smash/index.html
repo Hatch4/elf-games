@@ -329,18 +329,18 @@
 
     <!-- Start Screen -->
     <div id="start-overlay" class="overlay">
-      <div id="nfc-toast" class="badge-toast hidden">🚁 NFC Elf Copter Trophy Unlocked!</div>
+      <div id="nfc-toast" class="badge-toast hidden">🍪 NFC Gingerbread Trophy Unlocked!</div>
       <h2>Elf Copter Gunner Cam</h2>
       <p>Dive through the Elf Copter into the belly turret! Smash <strong>15 / 35 / 60 Burnt Gingerbread Men</strong> for all 3 stars.</p>
 
       <div class="controls-card">
-        <div>🎯 <strong>Left Thumb / Drag to Aim:</strong> The crosshair floats <strong>above your finger</strong> so you always see your target clearly.</div>
+        <div>🎯 <strong>Left Thumb Aim Cylinder:</strong> Touch &amp; slide inside a compact circle on the left side to steer the crosshair across the whole battlefield—keeping both thumbs well apart!</div>
         <div style="margin-top: 4px;">🔫 <strong>Right Thumb Fire Circle:</strong> Tap/hold the <strong>top half (3 Candy Canes)</strong> for the 3-hit machine gun, or tap the <strong>bottom half (Gumdrop)</strong> when charged to lob an explosive blast!</div>
       </div>
 
       <div class="legend-grid">
-        <div class="legend-item">🔥 <strong>Burnt Men (3 HP):</strong> Lead your aim and smash them!</div>
-        <div class="legend-item">🍪 <strong>Sweet Villagers:</strong> Protect them—don't hit them!</div>
+        <div class="legend-item">🔥 <strong>Burnt Men (3 HP):</strong> Dash to doors—and hunt villagers on Medium/Hard!</div>
+        <div class="legend-item">🍪 <strong>Sweet Villagers:</strong> Protect them from burnt ambushes &amp; friendly fire!</div>
       </div>
 
       <div class="diff-row">
@@ -463,6 +463,10 @@
           playTone(210, 'square', 0.11, 0.15, 0, 90);
           playTone(587.33, 'triangle', 0.12, 0.13, 0.03, 880);
         },
+        ambush: () => {
+          playTone(310, 'sawtooth', 0.12, 0.14, 0, 140);
+          playTone(220, 'square', 0.16, 0.14, 0.06, 95);
+        },
         oops: () => playTone(210, 'sawtooth', 0.22, 0.18, 0, 110),
         breach: () => playTone(150, 'sawtooth', 0.3, 0.22, 0, 55)
       };
@@ -555,9 +559,9 @@
 
       // --- Game Constants & State ---
       const DIFFICULTY = {
-        easy:   { hp: 6, spawnRate: 1.35, minSpawn: 0.72, speedMult: 0.82, goodRatio: 0.26, bombCd: 7.0, mult: 1.0 },
-        medium: { hp: 5, spawnRate: 1.10, minSpawn: 0.56, speedMult: 1.00, goodRatio: 0.32, bombCd: 8.5, mult: 1.3 },
-        hard:   { hp: 4, spawnRate: 0.88, minSpawn: 0.44, speedMult: 1.22, goodRatio: 0.38, bombCd: 10.0, mult: 1.7 }
+        easy:   { hp: 6, spawnRate: 1.35, minSpawn: 0.72, speedMult: 0.82, goodRatio: 0.28, bombCd: 7.0, ambush: false, huntRange: 0,   huntForce: 0,   mult: 1.0 },
+        medium: { hp: 5, spawnRate: 1.10, minSpawn: 0.56, speedMult: 1.00, goodRatio: 0.34, bombCd: 8.5, ambush: true,  huntRange: 175, huntForce: 118, mult: 1.3 },
+        hard:   { hp: 4, spawnRate: 0.88, minSpawn: 0.44, speedMult: 1.22, goodRatio: 0.38, bombCd: 10.0, ambush: true, huntRange: 225, huntForce: 155, mult: 1.7 }
       };
 
       const GUMDROP_COLORS = [
@@ -578,8 +582,9 @@
         r: 56
       };
 
-      // Crosshair floats above the aiming finger so the thumb never blocks the view
-      const AIM_FINGER_OFFSET_Y = 72;
+      // Compact Virtual Aim Cylinder around the Left Thumb so thumbs never collide
+      const AIM_CYLINDER_RADIUS = 86;
+      const AIM_FINGER_OFFSET_Y = 54;
 
       let currentDiff = 'medium';
       let running = false;
@@ -599,7 +604,8 @@
       // Dual-Finger Multi-Touch State
       let aimPointerId = null;
       let firePointerId = null;
-      let fingerTouchPos = null; // Where the aiming finger actually rests on screen
+      let aimCylinderCenter = null; // Virtual cylinder anchor where left thumb touched down
+      let fingerTouchPos = null;    // Clamped thumb position inside the cylinder
       let aimPos = { x: canvas.width * 0.5, y: canvas.height * 0.42 };
       let isFiringMG = false;
       let mgPressFlash = 0;
@@ -658,11 +664,50 @@
         };
       }
 
-      function updateAimFromFinger(fx, fy) {
-        fingerTouchPos = { x: fx, y: fy };
-        const shifted = clampAim(fx, fy - AIM_FINGER_OFFSET_Y);
-        aimPos.x = shifted.x;
-        aimPos.y = shifted.y;
+      // Map compact left-thumb cylinder movement across the full battlefield
+      function updateAimFromCylinder(fx, fy) {
+        if (!aimCylinderCenter) {
+          aimCylinderCenter = {
+            x: Math.min(canvas.width * 0.48, Math.max(AIM_CYLINDER_RADIUS + 10, fx)),
+            y: Math.min(canvas.height - AIM_CYLINDER_RADIUS - 14, Math.max(AIM_CYLINDER_RADIUS + 34, fy))
+          };
+        }
+
+        let dx = fx - aimCylinderCenter.x;
+        let dy = fy - aimCylinderCenter.y;
+        const dist = Math.hypot(dx, dy);
+
+        // Gently drag cylinder along if thumb pushes past outer rim so it never feels stuck
+        if (dist > AIM_CYLINDER_RADIUS) {
+          const excess = dist - AIM_CYLINDER_RADIUS;
+          const nx = dx / dist;
+          const ny = dy / dist;
+          aimCylinderCenter.x = Math.min(canvas.width * 0.52, Math.max(AIM_CYLINDER_RADIUS + 8, aimCylinderCenter.x + nx * excess));
+          aimCylinderCenter.y = Math.min(canvas.height - AIM_CYLINDER_RADIUS - 12, Math.max(AIM_CYLINDER_RADIUS + 30, aimCylinderCenter.y + ny * excess));
+          dx = nx * AIM_CYLINDER_RADIUS;
+          dy = ny * AIM_CYLINDER_RADIUS;
+        }
+
+        fingerTouchPos = {
+          x: aimCylinderCenter.x + dx,
+          y: aimCylinderCenter.y + dy
+        };
+
+        // Normalized [-1, 1] deflection inside the compact cylinder maps to the entire canvas
+        const normX = dx / AIM_CYLINDER_RADIUS;
+        const normY = dy / AIM_CYLINDER_RADIUS;
+
+        const minX = 28;
+        const maxX = canvas.width - 28;
+        const minY = 68;
+        const maxY = canvas.height - 76;
+
+        const targetX = (minX + maxX) * 0.5 + normX * ((maxX - minX) * 0.5);
+        const targetY = (minY + maxY) * 0.5 + normY * ((maxY - minY) * 0.5) - AIM_FINGER_OFFSET_Y * 0.35;
+
+        const clamped = clampAim(targetX, targetY);
+        aimPos.x = clamped.x;
+        aimPos.y = clamped.y;
       }
 
       // Fire Candy Cane Machine Gun round toward the current crosshair
@@ -753,9 +798,13 @@
           return;
         }
 
-        // Otherwise, assign this finger to Aiming (reticle floats above finger)
+        // Otherwise, spawn the compact Aim Cylinder right under the left thumb
         aimPointerId = e.pointerId;
-        updateAimFromFinger(pt.x, pt.y);
+        aimCylinderCenter = {
+          x: Math.min(canvas.width * 0.48, Math.max(AIM_CYLINDER_RADIUS + 10, pt.x)),
+          y: Math.min(canvas.height - AIM_CYLINDER_RADIUS - 14, Math.max(AIM_CYLINDER_RADIUS + 34, pt.y))
+        };
+        updateAimFromCylinder(pt.x, pt.y);
       });
 
       canvas.addEventListener('pointermove', (e) => {
@@ -763,7 +812,7 @@
         const pt = getCanvasCoords(e.clientX, e.clientY);
 
         if (e.pointerId === aimPointerId) {
-          updateAimFromFinger(pt.x, pt.y);
+          updateAimFromCylinder(pt.x, pt.y);
         } else if (e.pointerId === firePointerId) {
           // Allow sliding between top half (MG) and bottom half (Gumdrop) on the fire circle
           if (isInsideFirePad(pt)) {
@@ -777,7 +826,8 @@
             isFiringMG = false;
           }
         } else if (e.pointerType === 'mouse' && aimPointerId === null) {
-          // Smooth desktop mouse hover aiming without offset
+          // Smooth desktop mouse hover aiming without cylinder offset
+          aimCylinderCenter = null;
           fingerTouchPos = null;
           const clamped = clampAim(pt.x, pt.y);
           aimPos.x = clamped.x;
@@ -788,6 +838,7 @@
       function releasePointer(e) {
         if (e.pointerId === aimPointerId) {
           aimPointerId = null;
+          aimCylinderCenter = null;
           fingerTouchPos = null;
         }
         if (e.pointerId === firePointerId) {
@@ -831,6 +882,7 @@
           wigglePhase: Math.random() * Math.PI * 2,
           wiggleAmp: isBurnt ? 22 + Math.random() * 20 : 12 + Math.random() * 10,
           isBurnt,
+          isHunting: false,
           hp: isBurnt ? 3 : 1,
           maxHp: isBurnt ? 3 : 1,
           hitFlash: 0,
@@ -1002,12 +1054,54 @@
         }
 
         const villageDoorY = canvas.height - 68;
+        const interceptedGoodIndices = new Set();
+
         for (let i = runners.length - 1; i >= 0; i--) {
           const r = runners[i];
           if (r.hitFlash > 0) r.hitFlash = Math.max(0, r.hitFlash - dt);
           r.wigglePhase += dt * (r.isBurnt ? 6.0 : 4.4);
-          r.y += r.vy * dt;
-          r.x += (r.vx + Math.sin(r.wigglePhase) * r.wiggleAmp) * dt;
+          r.isHunting = false;
+
+          let moveVx = r.vx + Math.sin(r.wigglePhase) * r.wiggleAmp;
+          let moveVy = r.vy;
+
+          // Medium & Hard: Burnt gingerbread men lock onto and try to intercept Sweet Villagers!
+          if (r.isBurnt && cfg.ambush) {
+            let targetVillager = null;
+            let bestDist = cfg.huntRange;
+
+            for (let j = 0; j < runners.length; j++) {
+              if (interceptedGoodIndices.has(j)) continue;
+              const other = runners[j];
+              if (!other.isBurnt && other.y > r.y - 24 && other.y < villageDoorY - 18) {
+                const d = Math.hypot(other.x - r.x, other.y - r.y);
+                if (d < bestDist) {
+                  bestDist = d;
+                  targetVillager = { runner: other, index: j, dist: d };
+                }
+              }
+            }
+
+            if (targetVillager) {
+              r.isHunting = true;
+              const dx = targetVillager.runner.x - r.x;
+              const dy = targetVillager.runner.y - r.y;
+              const d = Math.max(1, targetVillager.dist);
+              moveVx = (dx / d) * cfg.huntForce;
+              moveVy = Math.max(r.vy * 1.16, (dy / d) * cfg.huntForce);
+
+              // Burnt cookie caught & tackled the sweet villager!
+              if (d <= r.radius + targetVillager.runner.radius - 6) {
+                interceptedGoodIndices.add(targetVillager.index);
+                sfx.ambush();
+                spawnParticles(targetVillager.runner.x, targetVillager.runner.y, ['#c68642', '#ff6b35', '#ffffff'], 12, 125);
+                addPopup(targetVillager.runner.x, targetVillager.runner.y - 18, '🔥 AMBUSHED!', '#ff9e00');
+              }
+            }
+          }
+
+          r.y += moveVy * dt;
+          r.x += moveVx * dt;
           r.x = Math.max(30, Math.min(canvas.width - 30, r.x));
 
           if (r.y >= villageDoorY) {
@@ -1024,13 +1118,18 @@
                 endGame();
                 return;
               }
-            } else {
+            } else if (!interceptedGoodIndices.has(i)) {
               const bonus = Math.round(15 * cfg.mult);
               score += bonus;
               addPopup(r.x, villageDoorY - 20, `🏠 SAFE! +${bonus}`, '#ffd166');
             }
             runners.splice(i, 1);
           }
+        }
+
+        // Remove any sweet villagers tackled by burnt gingerbread men
+        if (interceptedGoodIndices.size > 0) {
+          runners = runners.filter((_, idx) => !interceptedGoodIndices.has(idx));
         }
 
         for (let i = shockwaves.length - 1; i >= 0; i--) {
@@ -1228,6 +1327,14 @@
             ctx.lineWidth = 1;
             ctx.fillRect(startX + p * 10, barY, 8, 4.5);
             ctx.strokeRect(startX + p * 10, barY, 8, 4.5);
+          }
+
+          // Ambush alert badge when hunting a nearby Sweet Villager
+          if (r.isHunting) {
+            ctx.fillStyle = '#ef476f';
+            ctx.font = 'bold 13px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('!', r.x, barY - 4);
           }
         }
       }
@@ -1515,25 +1622,46 @@
         ctx.textAlign = 'left';
         ctx.fillText('● ELF-CAM ALT 120FT', pad + 16, pad + 20);
 
-        // If aiming with a finger, show subtle anchor ring at finger & tether up to crosshair
-        if (fingerTouchPos) {
+        // Compact Left-Thumb Aim Cylinder & Tether to Crosshair
+        if (aimCylinderCenter && fingerTouchPos) {
           ctx.save();
-          ctx.strokeStyle = 'rgba(255, 209, 102, 0.45)';
+          // Outer virtual cylinder boundary
+          ctx.fillStyle = 'rgba(11, 25, 44, 0.14)';
+          ctx.strokeStyle = 'rgba(6, 214, 160, 0.55)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(aimCylinderCenter.x, aimCylinderCenter.y, AIM_CYLINDER_RADIUS, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          // Center anchor dot
+          ctx.fillStyle = 'rgba(6, 214, 160, 0.55)';
+          ctx.beginPath();
+          ctx.arc(aimCylinderCenter.x, aimCylinderCenter.y, 4, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Thumb stick nub inside cylinder
+          ctx.fillStyle = 'rgba(255, 209, 102, 0.35)';
+          ctx.strokeStyle = '#ffd166';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(fingerTouchPos.x, fingerTouchPos.y, 16, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          // Dashed tether line from thumb nub up to crosshair
+          ctx.strokeStyle = 'rgba(255, 209, 102, 0.42)';
           ctx.setLineDash([4, 4]);
-          ctx.lineWidth = 1.6;
+          ctx.lineWidth = 1.5;
           ctx.beginPath();
           ctx.moveTo(fingerTouchPos.x, fingerTouchPos.y);
           ctx.lineTo(aimPos.x, aimPos.y);
           ctx.stroke();
           ctx.setLineDash([]);
-
-          ctx.beginPath();
-          ctx.arc(fingerTouchPos.x, fingerTouchPos.y, 12, 0, Math.PI * 2);
-          ctx.stroke();
           ctx.restore();
         }
 
-        // Crosshair Reticle (Always visible above your finger!)
+        // Crosshair Reticle
         ctx.save();
         ctx.translate(aimPos.x, aimPos.y);
         ctx.strokeStyle = isFiringMG ? '#ffd166' : 'rgba(239, 71, 111, 0.95)';
@@ -1666,6 +1794,7 @@
         isFiringMG = false;
         aimPointerId = null;
         firePointerId = null;
+        aimCylinderCenter = null;
         fingerTouchPos = null;
         aimPos = { x: canvas.width * 0.5, y: canvas.height * 0.42 };
         gumdropTimer = 0;
@@ -1697,6 +1826,8 @@
         isFiringMG = false;
         aimPointerId = null;
         firePointerId = null;
+        aimCylinderCenter = null;
+        fingerTouchPos = null;
         stopMusic();
         syncDiffButtons();
 
@@ -1713,7 +1844,7 @@
         else if (smashedCount >= SMASH_STAR_THRESHOLDS[0]) starsEarned = 1;
 
         if (window.ElfProgress && typeof ElfProgress.awardStars === 'function') {
-          const reported = ElfProgress.awardStars(GAME_ID, smashedCount, STAGE_STAR_THRESHOLDS);
+          const reported = ElfProgress.awardStars(GAME_ID, smashedCount, SMASH_STAR_THRESHOLDS);
           if (typeof reported === 'number' && reported > starsEarned) {
             starsEarned = reported;
           }
