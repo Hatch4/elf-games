@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Light Untangle — North Pole Arcade</title>
+  <style>
+    :root {
+      --bg-dark: #0b1622;
+      --bg-panel: #132436;
+      --gold: #ffd166;
+      --red: #ef476f;
+      --green: #06d6a0;
+      --blue: #118ab2;
+      --wire-off: #3a4f66;
+      --wire-on: #ffd166;
+      --text: #f8f9fa;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background: radial-gradient(circle at top, #172e47 0%, var(--bg-dark) 80%);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      overflow: hidden;
+    }
+
+    header {
+      width: 100%;
+      max-width: 520px;
+      padding: 12px 16px 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .back-btn {
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .back-btn.off {
+      opacity: 0.45;
+    }
+
+    .audio-controls {
+      display: flex;
+      gap: 6px;
+    }
+
+    .title-group {
+      text-align: center;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.2rem;
+      letter-spacing: 0.5px;
+      color: var(--gold);
+      text-shadow: 0 2px 8px rgba(255, 209, 102, 0.35);
+    }
+
+    .hud {
+      width: 100%;
+      max-width: 520px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      padding: 6px 16px 10px;
+    }
+
+    .stat-box {
+      background: var(--bg-panel);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      padding: 6px 10px;
+      text-align: center;
+    }
+
+    .stat-label {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      opacity: 0.75;
+    }
+
+    .stat-val {
+      font-size: 1.2rem;
+      font-weight: 800;
+      margin-top: 2px;
+    }
+
+    #timer-val.urgent {
+      color: var(--red);
+      animation: pulse 0.5s infinite alternate;
+    }
+
+    @keyframes pulse {
+      from { transform: scale(1); }
+      to { transform: scale(1.12); }
+    }
+
+    #canvas-wrap {
+      position: relative;
+      width: 100%;
+      max-width: 500px;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px 16px 16px;
+    }
+
+    canvas {
+      background: rgba(10, 20, 32, 0.85);
+      border: 2px solid rgba(255, 209, 102, 0.25);
+      border-radius: 16px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+      max-width: 100%;
+      max-height: 100%;
+      cursor: pointer;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 16px;
+      background: rgba(11, 22, 34, 0.94);
+      border: 2px solid var(--gold);
+      border-radius: 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+      z-index: 10;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .overlay h2 {
+      margin: 0 0 8px;
+      font-size: 1.7rem;
+      color: var(--gold);
+    }
+
+    .overlay p {
+      margin: 6px 0 16px;
+      font-size: 0.95rem;
+      line-height: 1.45;
+      color: #dbe7f3;
+      max-width: 340px;
+    }
+
+    .diff-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .diff-btn {
+      background: var(--bg-panel);
+      color: var(--text);
+      border: 2px solid rgba(255, 255, 255, 0.2);
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .diff-btn.active {
+      border-color: var(--gold);
+      background: rgba(255, 209, 102, 0.18);
+      color: var(--gold);
+    }
+
+    .play-btn {
+      background: linear-gradient(135deg, var(--green), #04a77d);
+      color: #062119;
+      border: none;
+      border-radius: 14px;
+      padding: 14px 32px;
+      font-size: 1.15rem;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(6, 214, 160, 0.35);
+    }
+
+    .play-btn:active {
+      transform: scale(0.97);
+    }
+
+    .badge-toast {
+      background: rgba(255, 209, 102, 0.15);
+      border: 1px solid var(--gold);
+      color: var(--gold);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      margin-bottom: 12px;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <a href="../index.html" class="back-btn">← Hub</a>
+    <div class="title-group">
+      <h1>💡 LIGHT UNTANGLE</h1>
+    </div>
+    <div class="audio-controls">
+      <button id="music-btn" class="back-btn" aria-label="Toggle Music" title="Toggle Music">🎵</button>
+      <button id="sfx-btn" class="back-btn" aria-label="Toggle SFX" title="Toggle Sound Effects">🔊</button>
+    </div>
+  </header>
+
+  <div class="hud">
+    <div class="stat-box">
+      <div class="stat-label">Score</div>
+      <div class="stat-val" id="score-val">0</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">Time</div>
+      <div class="stat-val" id="timer-val">30.0s</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">Best</div>
+      <div class="stat-val" id="best-val">0</div>
+    </div>
+  </div>
+
+  <div id="canvas-wrap">
+    <canvas id="gameCanvas" width="460" height="520"></canvas>
+
+    <!-- Start Overlay -->
+    <div id="start-overlay" class="overlay">
+      <div id="nfc-toast" class="badge-toast hidden">🪙 NFC Trophy Coin Unlocked!</div>
+      <h2>North Pole Power Grid</h2>
+      <p>Tap tiles to rotate tangled wires and connect the <strong>North Pole Generator</strong> to every bulb before time runs out!</p>
+      <div class="diff-row" data-group="start">
+        <button class="diff-btn" data-diff="easy">Easy</button>
+        <button class="diff-btn active" data-diff="normal">Normal</button>
+        <button class="diff-btn" data-diff="hard">Hard</button>
+      </div>
+      <button id="start-btn" class="play-btn">Power Up!</button>
+    </div>
+
+    <!-- Game Over Overlay -->
+    <div id="gameover-overlay" class="overlay hidden">
+      <h2>Power Outage!</h2>
+      <p id="final-stats">Boards Solved: 0 • Final Score: 0</p>
+      <div class="stat-label" style="margin-bottom: 8px;">Select Difficulty &amp; Retry</div>
+      <div class="diff-row" data-group="gameover">
+        <button class="diff-btn" data-diff="easy">Easy</button>
+        <button class="diff-btn active" data-diff="normal">Normal</button>
+        <button class="diff-btn" data-diff="hard">Hard</button>
+      </div>
+      <button id="retry-btn" class="play-btn">Play Again</button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const GAME_ID = 'light-untangle';
+      const STORAGE_KEY = 'elf_games_progress';
+
+      // --- Progress & NFC Unlock Integration ---
+      function loadProgress() {
+        try {
+          return JSON.parse(localStorage.getItem(STORAGE_KEY)) || { unlocked: {}, scores: {} };
+        } catch {
+          return { unlocked: {}, scores: {} };
+        }
+      }
+
+      function saveProgress(data) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+          if (window.ElfProgress && typeof window.ElfProgress.sync === 'function') {
+            window.ElfProgress.sync();
+          }
+        } catch (e) {
+          console.warn('Storage unavailable', e);
+        }
+      }
+
+      const progress = loadProgress();
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('unlock') === GAME_ID || params.get('nfc') === '1') {
+        progress.unlocked[GAME_ID] = true;
+        saveProgress(progress);
+        document.getElementById('nfc-toast').classList.remove('hidden');
+      }
+
+      let bestScore = progress.scores[GAME_ID] || 0;
+      document.getElementById('best-val').textContent = bestScore;
+
+      // --- Web Audio Synthesizer (SFX + 8-Bit Deck the Halls) ---
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      let audioCtx = null;
+      let sfxEnabled = true;
+      let musicEnabled = true;
+      let musicTimer = null;
+      let stepIndex = 0;
+
+      function ensureAudio() {
+        if (!audioCtx) audioCtx = new AudioCtx();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+      }
+
+      function playTone(freq, type = 'sine', duration = 0.09, gainVal = 0.14, delay = 0) {
+        if (!sfxEnabled) return;
+        ensureAudio();
+        const now = audioCtx.currentTime + delay;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(gainVal, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      }
+
+      const sfx = {
+        rotate: () => playTone(320, 'triangle', 0.06, 0.12),
+        bulbLit: (count) => playTone(520 + count * 65, 'sine', 0.14, 0.14),
+        win: () => {
+          [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => playTone(f, 'triangle', 0.22, 0.16, i * 0.07));
+        },
+        tick: () => playTone(880, 'square', 0.04, 0.05),
+        lose: () => {
+          [300, 240, 180].forEach((f, i) => playTone(f, 'sawtooth', 0.22, 0.12, i * 0.12));
+        }
+      };
+
+      // Note frequencies (F Major)
+      const NOTE = {
+        F3: 174.61, G3: 196.00, A3: 220.00, Bb3: 233.08, C4: 261.63, D4: 293.66, E4: 329.63,
+        F4: 349.23, G4: 392.00, A4: 440.00, Bb4: 466.16, C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46
+      };
+
+      // 8-bit Deck the Halls (Eighth-note steps: [leadFreq, bassFreq])
+      const DECK_THE_HALLS = [
+        // Phrase 1: C5.. Bb4 A4 G4 | F4 G4 A4 F4
+        [NOTE.C5, NOTE.F3], [0, 0], [NOTE.Bb4, NOTE.C4], [NOTE.A4, 0],
+        [NOTE.G4, NOTE.F3], [0, 0], [NOTE.F4, NOTE.C4], [0, 0],
+        [NOTE.G4, NOTE.Bb3], [0, 0], [NOTE.A4, NOTE.C4], [0, 0],
+        [NOTE.F4, NOTE.F3], [0, 0], [0, NOTE.C4], [0, 0],
+        // Fa la la la la, la la la la
+        [NOTE.G4, NOTE.C4], [NOTE.A4, 0], [NOTE.Bb4, NOTE.E3 || 164.81], [NOTE.G4, 0],
+        [NOTE.A4, NOTE.F3], [0, 0], [NOTE.G4, NOTE.C4], [0, 0],
+        [NOTE.F4, NOTE.Bb3], [0, 0], [NOTE.E4, NOTE.C4], [0, 0],
+        [NOTE.F4, NOTE.F3], [0, 0], [0, 0], [0, 0],
+
+        // Phrase 2: C5.. Bb4 A4 G4 | F4 G4 A4 F4
+        [NOTE.C5, NOTE.F3], [0, 0], [NOTE.Bb4, NOTE.C4], [NOTE.A4, 0],
+        [NOTE.G4, NOTE.F3], [0, 0], [NOTE.F4, NOTE.C4], [0, 0],
+        [NOTE.G4, NOTE.Bb3], [0, 0], [NOTE.A4, NOTE.C4], [0, 0],
+        [NOTE.F4, NOTE.F3], [0, 0], [0, NOTE.C4], [0, 0],
+        // Fa la la la la, la la la la
+        [NOTE.G4, NOTE.C4], [NOTE.A4, 0], [NOTE.Bb4, 164.81], [NOTE.G4, 0],
+        [NOTE.A4, NOTE.F3], [0, 0], [NOTE.G4, NOTE.C4], [0, 0],
+        [NOTE.F4, NOTE.Bb3], [0, 0], [NOTE.E4, NOTE.C4], [0, 0],
+        [NOTE.F4, NOTE.F3], [0, 0], [0, 0], [0, 0],
+
+        // Phrase 3 (Bridge): G4.. A4 Bb4 G4 | A4.. Bb4 C5 G4
+        [NOTE.G4, NOTE.C4], [0, 0], [NOTE.A4, NOTE.G3], [NOTE.Bb4, 0],
+        [NOTE.G4, NOTE.C4], [0, 0], [0, NOTE.G3], [0, 0],
+        [NOTE.A4, NOTE.F3], [0, 0], [NOTE.Bb4, NOTE.C4], [NOTE.C5, 0],
+        [NOTE.G4, NOTE.C4], [0, 0], [0, 0], [0, 0],
+        // A4 B4 C5 D5 E5 F5 | E5 D5 C5
+        [NOTE.A4, NOTE.F3], [NOTE.B4 || 493.88, 0], [NOTE.C5, NOTE.C4], [0, 0],
+        [NOTE.D5, NOTE.G3], [NOTE.E5, 0], [NOTE.F5, NOTE.C4], [0, 0],
+        [NOTE.E5, NOTE.G3], [0, 0], [NOTE.D5, NOTE.G3], [0, 0],
+        [NOTE.C5, NOTE.C4], [0, 0], [0, 0], [0, 0],
+
+        // Phrase 4: C5.. Bb4 A4 G4 | F4 G4 A4 F4
+        [NOTE.C5, NOTE.F3], [0, 0], [NOTE.Bb4, NOTE.C4], [NOTE.A4, 0],
+        [NOTE.G4, NOTE.F3], [0, 0], [NOTE.F4, NOTE.C4], [0, 0],
+        [NOTE.G4, NOTE.Bb3], [0, 0], [NOTE.A4, NOTE.C4], [0, 0],
+        [NOTE.F4, NOTE.F3], [0, 0], [0, NOTE.C4], [0, 0],
+        // D5 D5 D5 D5 C5.. Bb4 A4 | G4 F4
+        [NOTE.D5, NOTE.Bb3], [NOTE.D5, 0], [NOTE.D5, NOTE.Bb3], [NOTE.D5, 0],
+        [NOTE.C5, NOTE.F3], [0, 0], [NOTE.Bb4, NOTE.A3], [NOTE.A4, 0],
+        [NOTE.G4, NOTE.C4], [0, 0], [0, NOTE.C4], [0, 0],
+        [NOTE.F4, NOTE.F3], [0, 0], [0, 0], [0, 0]
+      ];
+
+      function triggerMusicNote(freq, waveType, gainLevel, duration) {
+        if (!freq || !musicEnabled) return;
+        ensureAudio();
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = waveType;
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(gainLevel, now);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      }
+
+      function startMusic() {
+        stopMusic();
+        if (!musicEnabled) return;
+        ensureAudio();
+        stepIndex = 0;
+        const stepMs = 155; // Brisk 8-bit holiday tempo
+        musicTimer = setInterval(() => {
+          if (!running || !musicEnabled) return;
+          const [lead, bass] = DECK_THE_HALLS[stepIndex % DECK_THE_HALLS.length];
+          triggerMusicNote(lead, 'square', 0.042, 0.14);
+          triggerMusicNote(bass, 'triangle', 0.065, 0.22);
+          stepIndex++;
+        }, stepMs);
+      }
+
+      function stopMusic() {
+        if (musicTimer) {
+          clearInterval(musicTimer);
+          musicTimer = null;
+        }
+      }
+
+      document.getElementById('music-btn').addEventListener('click', (e) => {
+        musicEnabled = !musicEnabled;
+        e.target.textContent = musicEnabled ? '🎵' : '🔇';
+        e.target.classList.toggle('off', !musicEnabled);
+        if (musicEnabled && running) {
+          startMusic();
+        } else {
+          stopMusic();
+        }
+      });
+
+      document.getElementById('sfx-btn').addEventListener('click', (e) => {
+        sfxEnabled = !sfxEnabled;
+        e.target.textContent = sfxEnabled ? '🔊' : '🔇';
+        e.target.classList.toggle('off', !sfxEnabled);
+      });
+
+      // --- Game State & Constants ---
+      const N = 1, E = 2, S = 4, W = 8;
+      const DIRS = [
+        { bit: N, opp: S, dr: -1, dc: 0 },
+        { bit: E, opp: W, dr: 0, dc: 1 },
+        { bit: S, opp: N, dr: 1, dc: 0 },
+        { bit: W, opp: E, dr: 0, dc: -1 }
+      ];
+
+      const BULB_COLORS = ['#ff4d6d', '#06d6a0', '#ffd166', '#4cc9f0', '#f77f00'];
+
+      const DIFFICULTY = {
+        easy:   { baseTime: 36, minTime: 16, decay: 1.0, startCols: 4, startRows: 4, mult: 1.0 },
+        normal: { baseTime: 28, minTime: 12, decay: 1.3, startCols: 4, startRows: 5, mult: 1.5 },
+        hard:   { baseTime: 22, minTime: 9,  decay: 1.6, startCols: 5, startRows: 6, mult: 2.2 }
+      };
+
+      let currentDiff = 'normal';
+      let cols = 4, rows = 5;
+      let grid = [];
+      let sourcePos = { r: 0, c: 0 };
+      let score = 0;
+      let level = 1;
+      let timeLeft = 28;
+      let running = false;
+      let boardSolvedAnim = 0;
+      let lastTimestamp = 0;
+      let lastWholeSec = 99;
+      let prevLitBulbs = 0;
+
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+
+      function rotateMaskCW(mask) {
+        return ((mask << 1) | (mask >> 3)) & 15;
+      }
+
+      // --- Solvable Spanning Tree Puzzle Generator ---
+      function generateBoard() {
+        const cfg = DIFFICULTY[currentDiff];
+        const growth = Math.floor((level - 1) / 2);
+        cols = Math.min(6, cfg.startCols + Math.floor(growth / 2));
+        rows = Math.min(7, cfg.startRows + Math.ceil(growth / 2));
+
+        grid = Array.from({ length: rows }, (_, r) =>
+          Array.from({ length: cols }, (_, c) => ({
+            r, c,
+            mask: 0,
+            isSource: false,
+            isBulb: false,
+            bulbColor: BULB_COLORS[(r * 7 + c * 3) % BULB_COLORS.length],
+            powered: false,
+            rotAnim: 0
+          }))
+        );
+
+        sourcePos = { r: Math.floor(rows / 2), c: Math.floor(cols / 2) };
+        grid[sourcePos.r][sourcePos.c].isSource = true;
+
+        const visited = Array.from({ length: rows }, () => Array(cols).fill(false));
+        function carve(r, c) {
+          visited[r][c] = true;
+          const shuffled = [...DIRS].sort(() => Math.random() - 0.5);
+          for (const d of shuffled) {
+            const nr = r + d.dr;
+            const nc = c + d.dc;
+            if (nr >= 0 && nr < rows && nc >= 0 && nc < cols && !visited[nr][nc]) {
+              grid[r][c].mask |= d.bit;
+              grid[nr][nc].mask |= d.opp;
+              carve(nr, nc);
+            }
+          }
+        }
+        carve(sourcePos.r, sourcePos.c);
+
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const cell = grid[r][c];
+            const deg = ((cell.mask & N) ? 1 : 0) + ((cell.mask & E) ? 1 : 0) +
+                        ((cell.mask & S) ? 1 : 0) + ((cell.mask & W) ? 1 : 0);
+            if (!cell.isSource && deg === 1) {
+              cell.isBulb = true;
+            }
+          }
+        }
+
+        do {
+          for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+              const cell = grid[r][c];
+              if (cell.isSource) continue;
+              const spins = Math.floor(Math.random() * 4);
+              for (let s = 0; s < spins; s++) {
+                cell.mask = rotateMaskCW(cell.mask);
+              }
+            }
+          }
+        } while (evaluatePower().allBulbsLit);
+
+        prevLitBulbs = evaluatePower().litBulbs;
+        boardSolvedAnim = 0;
+      }
+
+      // --- Power Flow BFS ---
+      function evaluatePower() {
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            grid[r][c].powered = false;
+          }
+        }
+
+        const queue = [sourcePos];
+        grid[sourcePos.r][sourcePos.c].powered = true;
+
+        while (queue.length > 0) {
+          const { r, c } = queue.shift();
+          const cell = grid[r][c];
+          for (const d of DIRS) {
+            if (cell.mask & d.bit) {
+              const nr = r + d.dr;
+              const nc = c + d.dc;
+              if (nr >= 0 && nr < rows && nc >= 0 && nc < cols) {
+                const neighbor = grid[nr][nc];
+                if (!neighbor.powered && (neighbor.mask & d.opp)) {
+                  neighbor.powered = true;
+                  queue.push({ r: nr, c: nc });
+                }
+              }
+            }
+          }
+        }
+
+        let totalBulbs = 0;
+        let litBulbs = 0;
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            if (grid[r][c].isBulb) {
+              totalBulbs++;
+              if (grid[r][c].powered) litBulbs++;
+            }
+          }
+        }
+        return { totalBulbs, litBulbs, allBulbsLit: totalBulbs > 0 && litBulbs === totalBulbs };
+      }
+
+      // --- Interaction ---
+      function getBoardMetrics() {
+        const pad = 18;
+        const availW = canvas.width - pad * 2;
+        const availH = canvas.height - pad * 2;
+        const tileSize = Math.floor(Math.min(availW / cols, availH / rows));
+        const offsetX = Math.floor((canvas.width - tileSize * cols) / 2);
+        const offsetY = Math.floor((canvas.height - tileSize * rows) / 2);
+        return { tileSize, offsetX, offsetY };
+      }
+
+      function handleTap(clientX, clientY) {
+        if (!running || boardSolvedAnim > 0) return;
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = canvas.width / rect.width;
+        const scaleY = canvas.height / rect.height;
+        const x = (clientX - rect.left) * scaleX;
+        const y = (clientY - rect.top) * scaleY;
+
+        const { tileSize, offsetX, offsetY } = getBoardMetrics();
+        const c = Math.floor((x - offsetX) / tileSize);
+        const r = Math.floor((y - offsetY) / tileSize);
+
+        if (r >= 0 && r < rows && c >= 0 && c < cols) {
+          const cell = grid[r][c];
+          if (cell.isSource) return;
+
+          cell.mask = rotateMaskCW(cell.mask);
+          cell.rotAnim = -Math.PI / 2;
+          sfx.rotate();
+
+          const status = evaluatePower();
+          if (status.litBulbs > prevLitBulbs && !status.allBulbsLit) {
+            sfx.bulbLit(status.litBulbs);
+          }
+          prevLitBulbs = status.litBulbs;
+
+          if (status.allBulbsLit) {
+            handleBoardCleared();
+          }
+        }
+      }
+
+      canvas.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        handleTap(e.clientX, e.clientY);
+      });
+
+      function handleBoardCleared() {
+        sfx.win();
+        const cfg = DIFFICULTY[currentDiff];
+        const timeBonus = Math.round(timeLeft * 15 * cfg.mult);
+        const levelBonus = Math.round(100 * level * cfg.mult);
+        score += timeBonus + levelBonus;
+        document.getElementById('score-val').textContent = score;
+
+        if (score > bestScore) {
+          bestScore = score;
+          document.getElementById('best-val').textContent = bestScore;
+          progress.scores[GAME_ID] = bestScore;
+          saveProgress(progress);
+        }
+
+        boardSolvedAnim = 0.65;
+      }
+
+      // --- Rendering ---
+      function draw(dt) {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        const { tileSize, offsetX, offsetY } = getBoardMetrics();
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+        ctx.font = 'bold 12px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`CIRCUIT #${level}  •  ${currentDiff.toUpperCase()}`, canvas.width / 2, 13);
+
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const cell = grid[r][c];
+            if (cell.rotAnim < 0) {
+              cell.rotAnim = Math.min(0, cell.rotAnim + dt * 16);
+            }
+
+            const cx = offsetX + c * tileSize + tileSize / 2;
+            const cy = offsetY + r * tileSize + tileSize / 2;
+
+            ctx.fillStyle = cell.powered ? 'rgba(255, 209, 102, 0.08)' : 'rgba(255, 255, 255, 0.03)';
+            ctx.strokeStyle = cell.powered ? 'rgba(255, 209, 102, 0.25)' : 'rgba(255, 255, 255, 0.07)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.roundRect(
+              offsetX + c * tileSize + 3,
+              offsetY + r * tileSize + 3,
+              tileSize - 6,
+              tileSize - 6,
+              10
+            );
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(cell.rotAnim);
+
+            const half = tileSize / 2 - 3;
+            ctx.lineCap = 'round';
+            ctx.lineWidth = Math.max(6, tileSize * 0.13);
+
+            if (cell.powered) {
+              ctx.strokeStyle = '#ffd166';
+              ctx.shadowColor = '#ffd166';
+              ctx.shadowBlur = 12;
+            } else {
+              ctx.strokeStyle = '#3a4f66';
+              ctx.shadowBlur = 0;
+            }
+
+            ctx.beginPath();
+            if (cell.mask & N) { ctx.moveTo(0, 0); ctx.lineTo(0, -half); }
+            if (cell.mask & E) { ctx.moveTo(0, 0); ctx.lineTo(half, 0); }
+            if (cell.mask & S) { ctx.moveTo(0, 0); ctx.lineTo(0, half); }
+            if (cell.mask & W) { ctx.moveTo(0, 0); ctx.lineTo(-half, 0); }
+            ctx.stroke();
+
+            ctx.shadowBlur = 0;
+            if (cell.isSource) {
+              ctx.fillStyle = '#06d6a0';
+              ctx.shadowColor = '#06d6a0';
+              ctx.shadowBlur = 16;
+              ctx.beginPath();
+              ctx.arc(0, 0, tileSize * 0.24, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.shadowBlur = 0;
+              ctx.fillStyle = '#062119';
+              ctx.font = `bold ${Math.floor(tileSize * 0.24)}px sans-serif`;
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText('⚡', 0, 1);
+            } else if (cell.isBulb) {
+              const radius = tileSize * 0.21;
+              ctx.fillStyle = cell.powered ? cell.bulbColor : '#263545';
+              if (cell.powered) {
+                ctx.shadowColor = cell.bulbColor;
+                ctx.shadowBlur = 18;
+              }
+              ctx.beginPath();
+              ctx.arc(0, 0, radius, 0, Math.PI * 2);
+              ctx.fill();
+
+              ctx.shadowBlur = 0;
+              ctx.fillStyle = cell.powered ? 'rgba(255,255,255,0.65)' : 'rgba(255,255,255,0.12)';
+              ctx.beginPath();
+              ctx.arc(-radius * 0.3, -radius * 0.3, radius * 0.28, 0, Math.PI * 2);
+              ctx.fill();
+            } else {
+              ctx.fillStyle = cell.powered ? '#fff3b0' : '#526b85';
+              ctx.beginPath();
+              ctx.arc(0, 0, tileSize * 0.08, 0, Math.PI * 2);
+              ctx.fill();
+            }
+
+            ctx.restore();
+          }
+        }
+
+        if (boardSolvedAnim > 0) {
+          ctx.fillStyle = `rgba(6, 214, 160, ${boardSolvedAnim * 0.35})`;
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 28px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('✨ CIRCUIT LIT! ✨', canvas.width / 2, canvas.height / 2);
+        }
+      }
+
+      // --- Main Loop ---
+      function loop(timestamp) {
+        if (!running) return;
+        const dt = Math.min(0.1, (timestamp - lastTimestamp) / 1000);
+        lastTimestamp = timestamp;
+
+        if (boardSolvedAnim > 0) {
+          boardSolvedAnim -= dt;
+          if (boardSolvedAnim <= 0) {
+            level++;
+            const cfg = DIFFICULTY[currentDiff];
+            timeLeft = Math.max(cfg.minTime, cfg.baseTime - (level - 1) * cfg.decay);
+            lastWholeSec = Math.ceil(timeLeft);
+            generateBoard();
+          }
+        } else {
+          timeLeft -= dt;
+          const timerEl = document.getElementById('timer-val');
+          if (timeLeft <= 5 && timeLeft > 0) {
+            timerEl.classList.add('urgent');
+            const whole = Math.ceil(timeLeft);
+            if (whole < lastWholeSec) {
+              lastWholeSec = whole;
+              sfx.tick();
+            }
+          } else {
+            timerEl.classList.remove('urgent');
+          }
+
+          if (timeLeft <= 0) {
+            timeLeft = 0;
+            timerEl.textContent = '0.0s';
+            endGame();
+            return;
+          }
+          timerEl.textContent = `${timeLeft.toFixed(1)}s`;
+        }
+
+        draw(dt);
+        requestAnimationFrame(loop);
+      }
+
+      function startGame() {
+        ensureAudio();
+        score = 0;
+        level = 1;
+        const cfg = DIFFICULTY[currentDiff];
+        timeLeft = cfg.baseTime;
+        lastWholeSec = Math.ceil(timeLeft);
+
+        document.getElementById('score-val').textContent = '0';
+        document.getElementById('timer-val').classList.remove('urgent');
+        document.getElementById('start-overlay').classList.add('hidden');
+        document.getElementById('gameover-overlay').classList.add('hidden');
+
+        generateBoard();
+        running = true;
+        startMusic();
+        lastTimestamp = performance.now();
+        requestAnimationFrame(loop);
+      }
+
+      function endGame() {
+        running = false;
+        stopMusic();
+        sfx.lose();
+        syncDiffButtons();
+        document.getElementById('final-stats').textContent =
+          `Circuits Restored: ${level - 1}  •  Final Score: ${score}`;
+        document.getElementById('gameover-overlay').classList.remove('hidden');
+      }
+
+      function syncDiffButtons() {
+        document.querySelectorAll('.diff-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.diff === currentDiff);
+        });
+      }
+
+      document.querySelectorAll('.diff-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          currentDiff = btn.dataset.diff;
+          syncDiffButtons();
+        });
+      });
+
+      document.getElementById('start-btn').addEventListener('click', startGame);
+      document.getElementById('retry-btn').addEventListener('click', startGame);
+    })();
+  </script>
+</body>
+</html>
