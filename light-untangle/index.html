@@ -250,7 +250,7 @@
     </div>
     <div class="stat-box">
       <div class="stat-label">Time</div>
-      <div class="stat-val" id="timer-val">30.0s</div>
+      <div class="stat-val" id="timer-val">35.0s</div>
     </div>
     <div class="stat-box">
       <div class="stat-label">Best</div>
@@ -268,7 +268,7 @@
       <p>Tap tiles to rotate tangled wires and connect the <strong>North Pole Generator</strong> to every bulb before time runs out!</p>
       <div class="diff-row" data-group="start">
         <button class="diff-btn" data-diff="easy">Easy</button>
-        <button class="diff-btn active" data-diff="normal">Normal</button>
+        <button class="diff-btn active" data-diff="medium">Medium</button>
         <button class="diff-btn" data-diff="hard">Hard</button>
       </div>
       <button id="start-btn" class="play-btn">Power Up!</button>
@@ -282,7 +282,7 @@
       <div class="stat-label" style="margin-bottom: 8px;">Select Difficulty &amp; Retry</div>
       <div class="diff-row" data-group="gameover">
         <button class="diff-btn" data-diff="easy">Easy</button>
-        <button class="diff-btn active" data-diff="normal">Normal</button>
+        <button class="diff-btn active" data-diff="medium">Medium</button>
         <button class="diff-btn" data-diff="hard">Hard</button>
       </div>
       <button id="retry-btn" class="play-btn">Play Again</button>
@@ -478,18 +478,18 @@
       const BULB_COLORS = ['#ff4d6d', '#06d6a0', '#ffd166', '#4cc9f0', '#f77f00'];
 
       const DIFFICULTY = {
-        easy:   { baseTime: 36, minTime: 16, decay: 1.0, startCols: 4, startRows: 4, mult: 1.0 },
-        normal: { baseTime: 28, minTime: 12, decay: 1.3, startCols: 4, startRows: 5, mult: 1.5 },
-        hard:   { baseTime: 22, minTime: 9,  decay: 1.6, startCols: 5, startRows: 6, mult: 2.2 }
+        easy:   { baseTime: 45, minTime: 22, decay: 0.9, startCols: 3, startRows: 4, mult: 1.0 },
+        medium: { baseTime: 35, minTime: 16, decay: 1.1, startCols: 4, startRows: 4, mult: 1.4 },
+        hard:   { baseTime: 28, minTime: 12, decay: 1.3, startCols: 4, startRows: 5, mult: 2.0 }
       };
 
-      let currentDiff = 'normal';
-      let cols = 4, rows = 5;
+      let currentDiff = 'medium';
+      let cols = 4, rows = 4;
       let grid = [];
       let sourcePos = { r: 0, c: 0 };
       let score = 0;
       let level = 1;
-      let timeLeft = 28;
+      let timeLeft = 35;
       let running = false;
       let boardSolvedAnim = 0;
       let lastTimestamp = 0;
@@ -503,12 +503,56 @@
         return ((mask << 1) | (mask >> 3)) & 15;
       }
 
-      // --- Solvable Spanning Tree Puzzle Generator ---
+      // --- Progressive Power Location (Bulb) Cap ---
+      // Levels 1–4: 1 bulb | Levels 5–9: up to 2 bulbs | Levels 10+: up to 4 bulbs
+      function getMaxBulbsForLevel(lvl) {
+        if (lvl < 5) return 1;
+        if (lvl < 10) return 2;
+        return 4;
+      }
+
+      // --- Solvable Controlled-Branch Puzzle Generator ---
       function generateBoard() {
         const cfg = DIFFICULTY[currentDiff];
-        const growth = Math.floor((level - 1) / 2);
-        cols = Math.min(6, cfg.startCols + Math.floor(growth / 2));
-        rows = Math.min(7, cfg.startRows + Math.ceil(growth / 2));
+
+        // Level 1: Simple orientation line to 1 power location across all difficulties
+        if (level === 1) {
+          cols = 3;
+          rows = 3;
+          grid = Array.from({ length: rows }, (_, r) =>
+            Array.from({ length: cols }, (_, c) => ({
+              r, c,
+              mask: 0,
+              isSource: false,
+              isBulb: false,
+              bulbColor: '#ffd166',
+              powered: false,
+              rotAnim: 0
+            }))
+          );
+
+          sourcePos = { r: 1, c: 0 };
+          grid[1][0].isSource = true;
+          grid[1][0].mask = E;
+
+          // Middle wire segment connects West <-> East
+          grid[1][1].mask = W | E;
+
+          // End bulb on right connects West
+          grid[1][2].isBulb = true;
+          grid[1][2].mask = W;
+
+          // Rotate the middle tile 1 step so a single tap solves the first circuit
+          grid[1][1].mask = rotateMaskCW(grid[1][1].mask);
+
+          prevLitBulbs = evaluatePower().litBulbs;
+          boardSolvedAnim = 0;
+          return;
+        }
+
+        const growth = Math.floor((level - 2) / 3);
+        cols = Math.min(5, cfg.startCols + Math.floor(growth / 2));
+        rows = Math.min(6, cfg.startRows + Math.ceil(growth / 2));
 
         grid = Array.from({ length: rows }, (_, r) =>
           Array.from({ length: cols }, (_, c) => ({
@@ -525,38 +569,69 @@
         sourcePos = { r: Math.floor(rows / 2), c: Math.floor(cols / 2) };
         grid[sourcePos.r][sourcePos.c].isSource = true;
 
+        const maxBulbs = getMaxBulbsForLevel(level);
+        const targetSteps = Math.min(rows * cols - 1, 3 + Math.floor(level * 0.9));
+
         const visited = Array.from({ length: rows }, () => Array(cols).fill(false));
-        function carve(r, c) {
-          visited[r][c] = true;
-          const shuffled = [...DIRS].sort(() => Math.random() - 0.5);
-          for (const d of shuffled) {
-            const nr = r + d.dr;
-            const nc = c + d.dc;
-            if (nr >= 0 && nr < rows && nc >= 0 && nc < cols && !visited[nr][nc]) {
-              grid[r][c].mask |= d.bit;
-              grid[nr][nc].mask |= d.opp;
-              carve(nr, nc);
-            }
+        visited[sourcePos.r][sourcePos.c] = true;
+
+        // Track active branch tips; each tip eventually becomes 1 bulb
+        const tips = [{ r: sourcePos.r, c: sourcePos.c }];
+        let placedTiles = 1;
+
+        while (placedTiles < targetSteps && tips.length > 0) {
+          // Pick a random active tip to extend
+          const tipIdx = Math.floor(Math.random() * tips.length);
+          const curr = tips[tipIdx];
+
+          const neighbors = DIRS
+            .map(d => ({ d, nr: curr.r + d.dr, nc: curr.c + d.dc }))
+            .filter(n => n.nr >= 0 && n.nr < rows && n.nc >= 0 && n.nc < cols && !visited[n.nr][n.nc])
+            .sort(() => Math.random() - 0.5);
+
+          if (neighbors.length === 0) {
+            // Dead end: keep this tip as a bulb and stop growing it
+            tips.splice(tipIdx, 1);
+            continue;
+          }
+
+          const chosen = neighbors[0];
+          grid[curr.r][curr.c].mask |= chosen.d.bit;
+          grid[chosen.nr][chosen.nc].mask |= chosen.d.opp;
+          visited[chosen.nr][chosen.nc] = true;
+          placedTiles++;
+
+          // Decide whether to fork (if under maxBulbs) or advance the tip
+          const canFork = tips.length < maxBulbs && neighbors.length > 1 && Math.random() < 0.45;
+          if (canFork) {
+            // Keep `curr` as a fork point and add the new cell as an additional tip
+            tips.push({ r: chosen.nr, c: chosen.nc });
+          } else {
+            // Move the existing tip forward so total leaf count doesn't increase
+            tips[tipIdx] = { r: chosen.nr, c: chosen.nc };
           }
         }
-        carve(sourcePos.r, sourcePos.c);
 
+        // Every non-source leaf (degree 1) is a power location (bulb), capped by maxBulbs
+        let bulbCount = 0;
         for (let r = 0; r < rows; r++) {
           for (let c = 0; c < cols; c++) {
             const cell = grid[r][c];
             const deg = ((cell.mask & N) ? 1 : 0) + ((cell.mask & E) ? 1 : 0) +
                         ((cell.mask & S) ? 1 : 0) + ((cell.mask & W) ? 1 : 0);
-            if (!cell.isSource && deg === 1) {
+            if (!cell.isSource && deg === 1 && bulbCount < maxBulbs) {
               cell.isBulb = true;
+              bulbCount++;
             }
           }
         }
 
+        // Scramble non-source tiles until puzzle is unsolved
         do {
           for (let r = 0; r < rows; r++) {
             for (let c = 0; c < cols; c++) {
               const cell = grid[r][c];
-              if (cell.isSource) continue;
+              if (cell.isSource || cell.mask === 0) continue;
               const spins = Math.floor(Math.random() * 4);
               for (let s = 0; s < spins; s++) {
                 cell.mask = rotateMaskCW(cell.mask);
@@ -613,7 +688,7 @@
 
       // --- Interaction ---
       function getBoardMetrics() {
-        const pad = 18;
+        const pad = 22;
         const availW = canvas.width - pad * 2;
         const availH = canvas.height - pad * 2;
         const tileSize = Math.floor(Math.min(availW / cols, availH / rows));
@@ -636,7 +711,7 @@
 
         if (r >= 0 && r < rows && c >= 0 && c < cols) {
           const cell = grid[r][c];
-          if (cell.isSource) return;
+          if (cell.isSource || cell.mask === 0) return;
 
           cell.mask = rotateMaskCW(cell.mask);
           cell.rotAnim = -Math.PI / 2;
@@ -681,10 +756,13 @@
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         const { tileSize, offsetX, offsetY } = getBoardMetrics();
 
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
         ctx.font = 'bold 12px sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(`CIRCUIT #${level}  •  ${currentDiff.toUpperCase()}`, canvas.width / 2, 13);
+        const headerLabel = level === 1
+          ? `CIRCUIT #1  •  TAP WIRE TO CONNECT`
+          : `CIRCUIT #${level}  •  ${currentDiff.toUpperCase()}`;
+        ctx.fillText(headerLabel, canvas.width / 2, 15);
 
         for (let r = 0; r < rows; r++) {
           for (let c = 0; c < cols; c++) {
@@ -709,6 +787,8 @@
             );
             ctx.fill();
             ctx.stroke();
+
+            if (cell.mask === 0 && !cell.isSource && !cell.isBulb) continue;
 
             ctx.save();
             ctx.translate(cx, cy);
@@ -869,6 +949,9 @@
         document.querySelectorAll('.diff-btn').forEach(btn => {
           btn.classList.toggle('active', btn.dataset.diff === currentDiff);
         });
+        if (!running) {
+          document.getElementById('timer-val').textContent = `${DIFFICULTY[currentDiff].baseTime.toFixed(1)}s`;
+        }
       }
 
       document.querySelectorAll('.diff-btn').forEach(btn => {
