@@ -1,0 +1,1880 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>9. Sleigh Delivery — Elf Games</title>
+  <style>
+    :root {
+      --bg-night: #071326;
+      --panel: #10243e;
+      --gold: #ffd166;
+      --red: #ef476f;
+      --green: #06d6a0;
+      --text: #f8f9fa;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-night);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      touch-action: none;
+      overscroll-behavior: none;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    header {
+      width: 100%;
+      max-width: 540px;
+      padding: 10px 14px 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 5;
+    }
+
+    .nav-btn {
+      background: rgba(255, 255, 255, 0.12);
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .nav-btn.off {
+      opacity: 0.45;
+    }
+
+    .audio-group {
+      display: flex;
+      gap: 6px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      color: var(--gold);
+      letter-spacing: 0.4px;
+      text-shadow: 0 2px 8px rgba(255, 209, 102, 0.35);
+    }
+
+    .hud {
+      width: 100%;
+      max-width: 540px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      padding: 4px 14px 8px;
+      z-index: 5;
+    }
+
+    .stat-box {
+      background: var(--panel);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 10px;
+      padding: 5px 6px;
+      text-align: center;
+    }
+
+    .stat-label {
+      font-size: 0.64rem;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      opacity: 0.75;
+    }
+
+    .stat-val {
+      font-size: 1.05rem;
+      font-weight: 800;
+      margin-top: 1px;
+    }
+
+    #canvas-wrap {
+      position: relative;
+      width: 100%;
+      max-width: 540px;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 12px 12px;
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      border-radius: 18px;
+      border: 2px solid rgba(255, 209, 102, 0.28);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+      background: #09172e;
+      touch-action: none;
+    }
+
+    .tap-pad {
+      position: absolute;
+      bottom: 22px;
+      left: 22px;
+      right: 22px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    .pad-cluster {
+      display: flex;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .pad-col {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .ctrl-btn {
+      width: 56px;
+      height: 56px;
+      border-radius: 14px;
+      background: rgba(16, 36, 62, 0.76);
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      color: #ffffff;
+      font-size: 1.35rem;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+    }
+
+    .ctrl-btn:active {
+      background: rgba(255, 209, 102, 0.38);
+      border-color: var(--gold);
+      transform: scale(0.93);
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 12px;
+      background: rgba(8, 19, 38, 0.94);
+      border: 2px solid var(--gold);
+      border-radius: 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      text-align: center;
+      z-index: 15;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .overlay h2 {
+      margin: 0 0 8px;
+      font-size: 1.65rem;
+      color: var(--gold);
+    }
+
+    .overlay p {
+      margin: 4px 0 12px;
+      font-size: 0.92rem;
+      line-height: 1.42;
+      color: #dbe7f3;
+      max-width: 350px;
+    }
+
+    .legend-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+      width: 100%;
+      max-width: 340px;
+      margin-bottom: 14px;
+      font-size: 0.8rem;
+    }
+
+    .legend-item {
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      padding: 6px 8px;
+      text-align: left;
+    }
+
+    .diff-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .diff-btn {
+      background: var(--panel);
+      color: var(--text);
+      border: 2px solid rgba(255, 255, 255, 0.22);
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .diff-btn.active {
+      border-color: var(--gold);
+      background: rgba(255, 209, 102, 0.2);
+      color: var(--gold);
+    }
+
+    .play-btn {
+      background: linear-gradient(135deg, var(--green), #04a77d);
+      color: #062119;
+      border: none;
+      border-radius: 14px;
+      padding: 13px 30px;
+      font-size: 1.12rem;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(6, 214, 160, 0.35);
+    }
+
+    .play-btn:active {
+      transform: scale(0.97);
+    }
+
+    .stars-display {
+      font-size: 1.9rem;
+      letter-spacing: 6px;
+      margin: 6px 0;
+    }
+
+    .star-goal-note {
+      font-size: 0.78rem;
+      color: #ffd166;
+      margin-bottom: 10px;
+      opacity: 0.92;
+    }
+
+    .badge-toast {
+      background: rgba(255, 209, 102, 0.16);
+      border: 1px solid var(--gold);
+      color: var(--gold);
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <a href="../index.html" class="nav-btn">← Hub</a>
+    <h1>🛷 SLEIGH DELIVERY</h1>
+    <div class="audio-group">
+      <button id="music-btn" class="nav-btn" aria-label="Toggle Music">🎵</button>
+      <button id="sfx-btn" class="nav-btn" aria-label="Toggle SFX">🔊</button>
+    </div>
+  </header>
+
+  <div class="hud">
+    <div class="stat-box">
+      <div class="stat-label">Score</div>
+      <div class="stat-val" id="score-val">0</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">Gifts</div>
+      <div class="stat-val" id="gifts-val">0</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">Sleigh</div>
+      <div class="stat-val" id="hp-val">❤️❤️❤️</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">Best</div>
+      <div class="stat-val" id="best-val">0</div>
+    </div>
+  </div>
+
+  <div id="canvas-wrap">
+    <canvas id="gameCanvas" width="460" height="640"></canvas>
+
+    <div class="tap-pad">
+      <div class="pad-cluster">
+        <button class="ctrl-btn" id="btn-left" aria-label="Left">◀</button>
+        <button class="ctrl-btn" id="btn-right" aria-label="Right">▶</button>
+      </div>
+      <div class="pad-col">
+        <button class="ctrl-btn" id="btn-up" aria-label="Jump Up">▲</button>
+        <button class="ctrl-btn" id="btn-down" aria-label="Duck Down">▼</button>
+      </div>
+    </div>
+
+    <!-- Start Screen -->
+    <div id="start-overlay" class="overlay">
+      <div id="nfc-toast" class="badge-toast hidden">🛷 NFC Sleigh Trophy Unlocked!</div>
+      <h2>Midnight Sleigh Run</h2>
+      <p>Follow behind Santa &amp; Rudolph down a snowy village lane! Deliver <strong>10 / 25 / 50 gifts</strong> to earn all 3 stars.</p>
+      <div class="legend-grid">
+        <div class="legend-item">◀ ▶ Switch 3 Lanes</div>
+        <div class="legend-item">▲ Leap Fallen Trees</div>
+        <div class="legend-item">▼ Duck Garland Wreaths</div>
+        <div class="legend-item">🏠 Hit Gold Zones</div>
+      </div>
+      <div class="diff-row">
+        <button class="diff-btn" data-diff="easy">Easy</button>
+        <button class="diff-btn active" data-diff="medium">Medium</button>
+        <button class="diff-btn" data-diff="hard">Hard</button>
+      </div>
+      <button id="start-btn" class="play-btn">Take the Reins!</button>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div id="gameover-overlay" class="overlay hidden">
+      <h2>Sleigh Grounded!</h2>
+      <div id="earned-stars" class="stars-display">⭐☆☆</div>
+      <p id="final-stats">Gifts Delivered: 0 • Final Score: 0</p>
+      <div id="star-goal-note" class="star-goal-note">⭐ 10 Gifts • ⭐⭐ 25 Gifts • ⭐⭐⭐ 50 Gifts</div>
+      <div class="stat-label" style="margin-bottom: 8px;">Select Difficulty &amp; Retry</div>
+      <div class="diff-row">
+        <button class="diff-btn" data-diff="easy">Easy</button>
+        <button class="diff-btn active" data-diff="medium">Medium</button>
+        <button class="diff-btn" data-diff="hard">Hard</button>
+      </div>
+      <button id="retry-btn" class="play-btn">Fly Again</button>
+    </div>
+  </div>
+
+  <script src="../shared/progress.js"></script>
+  <script>
+    (() => {
+      const GAME_ID = 'sleigh-delivery';
+      const EXPECTED_TOKEN = 'sleigh';
+      const BEST_KEY = 'elf_sleigh_delivery_best';
+      // Star thresholds based on Gifts Delivered: 10 = 1 star, 25 = 2 stars, 50 = 3 stars
+      const GIFT_STAR_THRESHOLDS = [10, 25, 50];
+
+      // --- Shared ElfProgress Integration ---
+      const params = new URLSearchParams(window.location.search);
+      const scannedToken = (params.get('token') || '').toLowerCase().trim();
+
+      if (window.ElfProgress && typeof ElfProgress.init === 'function') {
+        ElfProgress.init(GAME_ID, EXPECTED_TOKEN);
+      }
+
+      if (scannedToken === EXPECTED_TOKEN) {
+        document.getElementById('nfc-toast').classList.remove('hidden');
+      }
+
+      let bestScore = 0;
+      try {
+        bestScore = parseInt(localStorage.getItem(BEST_KEY) || '0', 10) || 0;
+      } catch (e) {}
+      document.getElementById('best-val').textContent = bestScore;
+
+      function saveBestScore(val) {
+        try {
+          localStorage.setItem(BEST_KEY, String(val));
+        } catch (e) {}
+      }
+
+      // --- iPhone Safari Double-Tap & Pinch Zoom Prevention ---
+      let lastTouchEnd = 0;
+      document.addEventListener('touchend', (e) => {
+        const now = Date.now();
+        if (now - lastTouchEnd <= 350) {
+          e.preventDefault();
+        }
+        lastTouchEnd = now;
+      }, { passive: false });
+
+      document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
+      document.addEventListener('gesturechange', (e) => e.preventDefault(), { passive: false });
+
+      // --- Web Audio SFX + Chiptune "Here Comes Santa Claus" ---
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      let audioCtx = null;
+      let noiseBuffer = null;
+      let sfxEnabled = true;
+      let musicEnabled = true;
+      let musicTimer = null;
+      let stepIdx = 0;
+
+      function ensureAudio() {
+        if (!audioCtx) {
+          audioCtx = new AudioCtx();
+          const bufLen = Math.floor(audioCtx.sampleRate * 0.06);
+          noiseBuffer = audioCtx.createBuffer(1, bufLen, audioCtx.sampleRate);
+          const data = noiseBuffer.getChannelData(0);
+          for (let i = 0; i < bufLen; i++) data[i] = Math.random() * 2 - 1;
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+      }
+
+      function playTone(freq, type = 'sine', dur = 0.1, gainVal = 0.14, delay = 0, slideTo = null) {
+        if (!sfxEnabled) return;
+        ensureAudio();
+        const now = audioCtx.currentTime + delay;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (slideTo) {
+          osc.frequency.exponentialRampToValueAtTime(slideTo, now + dur);
+        }
+        gain.gain.setValueAtTime(gainVal, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + dur);
+      }
+
+      const sfx = {
+        lane: () => playTone(360, 'triangle', 0.06, 0.11, 0, 480),
+        jump: () => playTone(280, 'sine', 0.18, 0.15, 0, 660),
+        duck: () => playTone(440, 'triangle', 0.14, 0.13, 0, 210),
+        deliver: () => {
+          [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => playTone(f, 'triangle', 0.18, 0.16, i * 0.055));
+        },
+        hit: () => {
+          playTone(150, 'sawtooth', 0.28, 0.2, 0, 55);
+          playTone(210, 'square', 0.18, 0.14, 0.05, 80);
+        }
+      };
+
+      const N = {
+        C3: 130.81, D3: 146.83, E3: 164.81, F3: 174.61, G3: 196.00, A3: 220.00, B3: 246.94,
+        C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.00, A4: 440.00, B4: 493.88,
+        C5: 523.25, D5: 587.33
+      };
+
+      // Upbeat Chiptune "Here Comes Santa Claus" (16th-note grid)
+      const HERE_COMES_SANTA = [
+        [N.G4, N.C3], [N.A4, 0], [N.G4, N.G3], [N.E4, 0],
+        [N.C4, N.C3], [0, 0], [N.C4, N.G3], [0, 0],
+        [N.G4, N.C3], [N.A4, 0], [N.G4, N.G3], [N.E4, 0],
+        [N.D4, N.G3], [0, 0], [0, N.D3], [0, 0],
+
+        [N.F4, N.G3], [N.G4, 0], [N.F4, N.D3], [N.D4, 0],
+        [N.B3, N.G3], [0, 0], [N.B3, N.D3], [0, 0],
+        [N.G4, N.C3], [0, 0], [0, N.G3], [0, 0],
+        [0, N.C3], [0, 0], [0, N.G3], [0, 0],
+
+        [N.G4, N.C3], [N.A4, 0], [N.G4, N.G3], [N.E4, 0],
+        [N.C4, N.C3], [0, 0], [N.C4, N.E3], [0, 0],
+        [N.A4, N.F3], [N.B4, 0], [N.A4, N.C3], [N.F4, 0],
+        [N.D4, N.F3], [0, 0], [0, N.C3], [0, 0],
+
+        [N.B4, N.G3], [N.C5, 0], [N.B4, N.D3], [N.A4, 0],
+        [N.G4, N.G3], [0, 0], [N.F4, N.D3], [0, 0],
+        [N.E4, N.C3], [0, 0], [0, N.G3], [0, 0],
+        [0, N.C3], [0, 0], [0, N.G3], [0, 0],
+
+        [N.E4, N.C3], [0, 0], [N.G4, N.G3], [0, 0],
+        [N.C5, N.C3], [0, 0], [N.B4, N.G3], [N.A4, 0],
+        [N.G4, N.C3], [0, 0], [N.E4, N.G3], [0, 0],
+        [N.F4, N.F3], [0, 0], [0, N.C3], [0, 0],
+
+        [N.D4, N.G3], [0, 0], [N.F4, N.D3], [0, 0],
+        [N.B4, N.G3], [0, 0], [N.A4, N.D3], [N.G4, 0],
+        [N.A4, N.F3], [0, 0], [N.B4, N.G3], [0, 0],
+        [N.C5, N.C3], [0, 0], [0, N.G3], [0, 0],
+
+        [N.G4, N.C3], [N.A4, 0], [N.G4, N.G3], [N.E4, 0],
+        [N.C4, N.C3], [0, 0], [N.C4, N.E3], [0, 0],
+        [N.A4, N.F3], [N.B4, 0], [N.A4, N.C3], [N.F4, 0],
+        [N.D4, N.F3], [0, 0], [0, N.C3], [0, 0],
+
+        [N.G4, N.G3], [0, 0], [N.A4, N.D3], [N.B4, 0],
+        [N.C5, N.C3], [0, 0], [N.B4, N.G3], [0, 0],
+        [N.C5, N.C3], [0, 0], [0, N.G3], [0, 0],
+        [0, N.C3], [0, 0], [0, 0], [0, 0]
+      ];
+
+      function startMusic() {
+        stopMusic();
+        if (!musicEnabled) return;
+        ensureAudio();
+        stepIdx = 0;
+        musicTimer = setInterval(() => {
+          if (!running || !musicEnabled) return;
+          const idx = stepIdx % HERE_COMES_SANTA.length;
+          const [lead, bass] = HERE_COMES_SANTA[idx];
+          const now = audioCtx.currentTime;
+
+          if (lead) {
+            const osc = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(lead, now);
+            g.gain.setValueAtTime(0.032, now);
+            g.gain.exponentialRampToValueAtTime(0.0008, now + 0.14);
+            osc.connect(g);
+            g.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.15);
+          }
+
+          if (bass) {
+            const osc = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(bass, now);
+            g.gain.setValueAtTime(0.055, now);
+            g.gain.exponentialRampToValueAtTime(0.0008, now + 0.21);
+            osc.connect(g);
+            g.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.22);
+          }
+
+          if (idx % 2 === 0 && noiseBuffer) {
+            const src = audioCtx.createBufferSource();
+            src.buffer = noiseBuffer;
+            const hpFilter = audioCtx.createBiquadFilter();
+            hpFilter.type = 'highpass';
+            hpFilter.frequency.setValueAtTime(7200, now);
+            const g = audioCtx.createGain();
+            g.gain.setValueAtTime(idx % 4 === 2 ? 0.022 : 0.01, now);
+            g.gain.exponentialRampToValueAtTime(0.0005, now + 0.05);
+            src.connect(hpFilter);
+            hpFilter.connect(g);
+            g.connect(audioCtx.destination);
+            src.start(now);
+            src.stop(now + 0.055);
+          }
+
+          stepIdx++;
+        }, 145);
+      }
+
+      function stopMusic() {
+        if (musicTimer) {
+          clearInterval(musicTimer);
+          musicTimer = null;
+        }
+      }
+
+      document.getElementById('music-btn').addEventListener('click', (e) => {
+        musicEnabled = !musicEnabled;
+        e.target.textContent = musicEnabled ? '🎵' : '🔇';
+        e.target.classList.toggle('off', !musicEnabled);
+        if (musicEnabled && running) startMusic();
+        else stopMusic();
+      });
+
+      document.getElementById('sfx-btn').addEventListener('click', (e) => {
+        sfxEnabled = !sfxEnabled;
+        e.target.textContent = sfxEnabled ? '🔊' : '🔇';
+        e.target.classList.toggle('off', !sfxEnabled);
+      });
+
+      // --- Game State & Pseudo-3D Road Constants ---
+      const DIFFICULTY = {
+        easy:   { hp: 4, baseSpeed: 0.62, maxSpeed: 1.25, accel: 0.011, spawnGap: 0.42, mult: 1.0 },
+        medium: { hp: 3, baseSpeed: 0.78, maxSpeed: 1.55, accel: 0.015, spawnGap: 0.34, mult: 1.3 },
+        hard:   { hp: 2, baseSpeed: 0.95, maxSpeed: 1.85, accel: 0.020, spawnGap: 0.28, mult: 1.7 }
+      };
+
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+
+      let currentDiff = 'medium';
+      let running = false;
+      let score = 0;
+      let giftsDelivered = 0;
+      let combo = 0;
+      let hp = 3;
+      let speed = 0.78;
+      let roadScroll = 0;
+      let curvePhase = 0;
+      let curveAmount = 0;
+      let animClock = 0;
+
+      // Tutorial label counters (show JUMP/DUCK only on the first 2 of each)
+      let jumpHintsShown = 0;
+      let duckHintsShown = 0;
+
+      // Sleigh state: lane -1 (left), 0 (center), +1 (right)
+      let targetLane = 0;
+      let visualLane = 0;
+      let jumpTimer = 0;
+      let duckTimer = 0;
+      let invulnTimer = 0;
+      let shakeTimer = 0;
+      let gallopPhase = 0;
+
+      // World entities (z goes from 1.0 at horizon down to 0.0 at sleigh)
+      let entities = [];
+      let roadsideProps = [];
+      let thrownGifts = [];
+      let sleighSparkles = [];
+      let popups = [];
+      let snowflakes = [];
+      let stars = [];
+      let distSinceSpawn = 0;
+      let lastTime = 0;
+
+      function initBackdrop() {
+        snowflakes = Array.from({ length: 55 }, () => ({
+          x: Math.random() * canvas.width,
+          y: Math.random() * canvas.height,
+          r: 1.5 + Math.random() * 2.5,
+          vy: 70 + Math.random() * 90,
+          vx: -18 + Math.random() * 36
+        }));
+
+        stars = Array.from({ length: 34 }, () => ({
+          x: Math.random() * canvas.width,
+          y: Math.random() * (canvas.height * 0.3),
+          r: 0.8 + Math.random() * 1.4,
+          phase: Math.random() * Math.PI * 2
+        }));
+      }
+
+      // Seed initial forest & neighborhood scenery down the street at start
+      function seedInitialScenery() {
+        roadsideProps = [];
+        const colors = ['#b5179e', '#d62828', '#2a9d8f', '#e76f51', '#3a86ff'];
+        for (let z = 0.96; z >= 0.08; z -= 0.09) {
+          [-1, 1].forEach(side => {
+            // Inner neighborhood ring (houses, fences, lampposts, decorated pines)
+            const innerRoll = Math.random();
+            const propType = innerRoll < 0.46 ? 'house' : innerRoll < 0.78 ? 'pine_tree' : 'lamp_post';
+            roadsideProps.push({
+              propType,
+              side,
+              laneMult: propType === 'lamp_post' ? 1.3 : propType === 'pine_tree' ? 1.65 : 1.96,
+              z: z + (Math.random() - 0.5) * 0.03,
+              color: colors[Math.floor(Math.random() * colors.length)]
+            });
+
+            // Outer evergreen forest layer behind the neighborhood
+            roadsideProps.push({
+              propType: 'forest_pine',
+              side,
+              laneMult: 2.65 + Math.random() * 0.9,
+              z: z + (Math.random() - 0.5) * 0.04,
+              color: '#1b4332'
+            });
+          });
+        }
+      }
+
+      // Perspective projection helper
+      function projectRoad(z, laneOffset = 0) {
+        const horizonY = canvas.height * 0.33;
+        const bottomY = canvas.height * 0.94;
+        const persp = Math.pow(1 - z, 1.55);
+        const y = horizonY + (bottomY - horizonY) * persp;
+
+        const bend = curveAmount * Math.pow(z, 1.45) * 145;
+        const centerX = canvas.width * 0.5 + bend;
+        const halfRoadW = 28 + 185 * persp;
+        const x = centerX + laneOffset * (halfRoadW * 0.64);
+        const scale = 0.14 + 0.95 * persp;
+
+        return { x, y, halfRoadW, scale, persp };
+      }
+
+      // --- Controls: Left, Right, Up, Down ---
+      function moveLeft() {
+        if (!running) return;
+        if (targetLane > -1) {
+          targetLane--;
+          sfx.lane();
+        }
+      }
+
+      function moveRight() {
+        if (!running) return;
+        if (targetLane < 1) {
+          targetLane++;
+          sfx.lane();
+        }
+      }
+
+      function doJump() {
+        if (!running) return;
+        if (jumpTimer <= 0) {
+          jumpTimer = 0.68;
+          duckTimer = 0;
+          sfx.jump();
+        }
+      }
+
+      function doDuck() {
+        if (!running) return;
+        duckTimer = 0.68;
+        jumpTimer = 0;
+        sfx.duck();
+      }
+
+      document.getElementById('btn-left').addEventListener('touchstart', (e) => { e.preventDefault(); moveLeft(); }, { passive: false });
+      document.getElementById('btn-right').addEventListener('touchstart', (e) => { e.preventDefault(); moveRight(); }, { passive: false });
+      document.getElementById('btn-up').addEventListener('touchstart', (e) => { e.preventDefault(); doJump(); }, { passive: false });
+      document.getElementById('btn-down').addEventListener('touchstart', (e) => { e.preventDefault(); doDuck(); }, { passive: false });
+
+      document.getElementById('btn-left').addEventListener('pointerdown', (e) => { if (e.pointerType !== 'touch') moveLeft(); });
+      document.getElementById('btn-right').addEventListener('pointerdown', (e) => { if (e.pointerType !== 'touch') moveRight(); });
+      document.getElementById('btn-up').addEventListener('pointerdown', (e) => { if (e.pointerType !== 'touch') doJump(); });
+      document.getElementById('btn-down').addEventListener('pointerdown', (e) => { if (e.pointerType !== 'touch') doDuck(); });
+
+      let touchStartX = 0;
+      let touchStartY = 0;
+
+      canvas.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        if (!running || e.touches.length === 0) return;
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
+      }, { passive: false });
+
+      canvas.addEventListener('touchend', (e) => {
+        e.preventDefault();
+        if (!running || e.changedTouches.length === 0) return;
+        const dx = e.changedTouches[0].clientX - touchStartX;
+        const dy = e.changedTouches[0].clientY - touchStartY;
+
+        if (Math.hypot(dx, dy) > 22) {
+          if (Math.abs(dx) > Math.abs(dy)) {
+            if (dx < 0) moveLeft();
+            else moveRight();
+          } else {
+            if (dy < 0) doJump();
+            else doDuck();
+          }
+        } else {
+          const rect = canvas.getBoundingClientRect();
+          const rx = (e.changedTouches[0].clientX - rect.left) / rect.width;
+          const ry = (e.changedTouches[0].clientY - rect.top) / rect.height;
+          if (ry < 0.36) doJump();
+          else if (ry > 0.78) doDuck();
+          else if (rx < 0.5) moveLeft();
+          else moveRight();
+        }
+      }, { passive: false });
+
+      window.addEventListener('keydown', (e) => {
+        if (!running) return;
+        if (e.key === 'ArrowLeft' || e.key === 'a') moveLeft();
+        else if (e.key === 'ArrowRight' || e.key === 'd') moveRight();
+        else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === ' ') doJump();
+        else if (e.key === 'ArrowDown' || e.key === 's') doDuck();
+      });
+
+      function addPopup(x, y, text, color) {
+        popups.push({ x, y, text, color, life: 0.95, maxLife: 0.95 });
+      }
+
+      function spawnWave() {
+        const lanes = [-1, 0, 1];
+        const checkpointLane = Math.random() < 0.5 ? -1 : 1;
+        const hasCheckpoint = Math.random() < 0.68;
+
+        if (hasCheckpoint) {
+          entities.push({
+            kind: 'checkpoint',
+            lane: checkpointLane,
+            z: 1.0,
+            resolved: false
+          });
+        }
+
+        const availableLanes = lanes.filter(l => !hasCheckpoint || l !== checkpointLane);
+        const obsCount = Math.random() < 0.45 && availableLanes.length >= 2 ? 2 : 1;
+        const shuffled = availableLanes.sort(() => Math.random() - 0.5);
+
+        for (let i = 0; i < obsCount; i++) {
+          const lane = shuffled[i];
+          const r = Math.random();
+          let type = 'snowman';
+          let showHint = false;
+
+          if (r < 0.38) {
+            type = 'fallen_tree';
+            if (jumpHintsShown < 2) {
+              showHint = true;
+              jumpHintsShown++;
+            }
+          } else if (r < 0.72) {
+            type = 'garland_arch';
+            if (duckHintsShown < 2) {
+              showHint = true;
+              duckHintsShown++;
+            }
+          }
+
+          entities.push({
+            kind: 'obstacle',
+            type,
+            showHint,
+            lane,
+            z: 1.0,
+            resolved: false
+          });
+        }
+      }
+
+      function updateHud() {
+        document.getElementById('score-val').textContent = Math.floor(score);
+        document.getElementById('gifts-val').textContent = giftsDelivered;
+        document.getElementById('hp-val').textContent = hp > 0 ? '❤️'.repeat(hp) : '💔';
+      }
+
+      function update(dt) {
+        const cfg = DIFFICULTY[currentDiff];
+        animClock += dt;
+        speed = Math.min(cfg.maxSpeed, speed + cfg.accel * dt);
+        roadScroll += speed * dt;
+        gallopPhase += dt * (10 + speed * 6);
+
+        curvePhase += dt * (0.55 + speed * 0.25);
+        curveAmount = Math.sin(curvePhase) * 0.85 + Math.sin(curvePhase * 0.43) * 0.35;
+
+        visualLane += (targetLane - visualLane) * Math.min(1, dt * 14);
+
+        if (jumpTimer > 0) jumpTimer = Math.max(0, jumpTimer - dt);
+        if (duckTimer > 0) duckTimer = Math.max(0, duckTimer - dt);
+        if (invulnTimer > 0) invulnTimer = Math.max(0, invulnTimer - dt);
+        if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - dt);
+
+        score += Math.round(speed * 18 * cfg.mult * dt * 10) / 10;
+
+        // Continuously populate both neighborhood street-front & deep pine forest sides
+        const colors = ['#b5179e', '#d62828', '#2a9d8f', '#e76f51', '#3a86ff'];
+        [-1, 1].forEach(side => {
+          if (!roadsideProps.some(p => p.side === side && p.propType !== 'forest_pine' && p.z > 0.91)) {
+            const roll = Math.random();
+            const propType = roll < 0.46 ? 'house' : roll < 0.78 ? 'pine_tree' : 'lamp_post';
+            roadsideProps.push({
+              propType,
+              side,
+              laneMult: propType === 'lamp_post' ? 1.3 : propType === 'pine_tree' ? 1.65 : 1.96,
+              z: 1.0,
+              color: colors[Math.floor(Math.random() * colors.length)]
+            });
+          }
+
+          if (!roadsideProps.some(p => p.side === side && p.propType === 'forest_pine' && p.z > 0.92)) {
+            roadsideProps.push({
+              propType: 'forest_pine',
+              side,
+              laneMult: 2.6 + Math.random() * 0.95,
+              z: 1.0,
+              color: '#1b4332'
+            });
+          }
+        });
+
+        for (let i = roadsideProps.length - 1; i >= 0; i--) {
+          roadsideProps[i].z -= speed * dt * 0.65;
+          if (roadsideProps[i].z < -0.1) roadsideProps.splice(i, 1);
+        }
+
+        distSinceSpawn += speed * dt * 0.65;
+        if (distSinceSpawn >= cfg.spawnGap) {
+          distSinceSpawn = 0;
+          spawnWave();
+        }
+
+        const isJumping = jumpTimer > 0.08;
+        const isDucking = duckTimer > 0.08;
+        const playerPos = projectRoad(0.06, visualLane);
+
+        if (Math.random() < 0.75) {
+          const runnerSide = Math.random() < 0.5 ? -26 : 26;
+          sleighSparkles.push({
+            x: playerPos.x + runnerSide + (Math.random() - 0.5) * 8,
+            y: playerPos.y + 2,
+            vx: (Math.random() - 0.5) * 24,
+            vy: 25 + Math.random() * 35,
+            r: 1.8 + Math.random() * 2.2,
+            life: 0.45,
+            maxLife: 0.45,
+            color: Math.random() < 0.6 ? '#ffd166' : '#90e0ef'
+          });
+        }
+
+        for (let i = sleighSparkles.length - 1; i >= 0; i--) {
+          const sp = sleighSparkles[i];
+          sp.x += sp.vx * dt;
+          sp.y += sp.vy * dt;
+          sp.life -= dt;
+          if (sp.life <= 0) sleighSparkles.splice(i, 1);
+        }
+
+        for (let i = entities.length - 1; i >= 0; i--) {
+          const ent = entities[i];
+          ent.z -= speed * dt * 0.65;
+
+          if (!ent.resolved && ent.z <= 0.11 && ent.z >= 0.01) {
+            const sameLane = Math.abs(visualLane - ent.lane) < 0.42;
+
+            if (ent.kind === 'checkpoint' && sameLane) {
+              ent.resolved = true;
+              giftsDelivered++;
+              combo++;
+              const pts = Math.round((50 + combo * 10) * cfg.mult);
+              score += pts;
+              sfx.deliver();
+
+              const houseSide = ent.lane < 0 ? -1.85 : 1.85;
+              const targetProj = projectRoad(0.14, houseSide);
+              thrownGifts.push({
+                x: playerPos.x,
+                y: playerPos.y - 36,
+                tx: targetProj.x,
+                ty: targetProj.y - 45,
+                t: 0
+              });
+
+              addPopup(playerPos.x, playerPos.y - 80, `🎁 DELIVERED! +${pts}`, '#06d6a0');
+            } else if (ent.kind === 'obstacle' && sameLane) {
+              let dodged = false;
+              if (ent.type === 'fallen_tree' && isJumping) dodged = true;
+              if (ent.type === 'garland_arch' && isDucking) dodged = true;
+
+              if (!dodged) {
+                ent.resolved = true;
+                combo = 0;
+                if (invulnTimer <= 0) {
+                  hp--;
+                  invulnTimer = 1.1;
+                  shakeTimer = 0.35;
+                  sfx.hit();
+                  addPopup(playerPos.x, playerPos.y - 75, '💥 CRASH! -1 ❤️', '#ef476f');
+                  if (hp <= 0) {
+                    updateHud();
+                    endGame();
+                    return;
+                  }
+                }
+              }
+            }
+          }
+
+          if (ent.z < -0.12) {
+            if (ent.kind === 'checkpoint' && !ent.resolved) {
+              combo = 0;
+            }
+            entities.splice(i, 1);
+          }
+        }
+
+        for (let i = thrownGifts.length - 1; i >= 0; i--) {
+          thrownGifts[i].t += dt * 2.8;
+          if (thrownGifts[i].t >= 1) thrownGifts.splice(i, 1);
+        }
+
+        snowflakes.forEach(s => {
+          s.y += s.vy * dt;
+          s.x += (s.vx - curveAmount * 25) * dt;
+          if (s.y > canvas.height) { s.y = -4; s.x = Math.random() * canvas.width; }
+          if (s.x < 0) s.x += canvas.width;
+          if (s.x > canvas.width) s.x -= canvas.width;
+        });
+
+        for (let i = popups.length - 1; i >= 0; i--) {
+          popups[i].y -= 45 * dt;
+          popups[i].life -= dt;
+          if (popups[i].life <= 0) popups.splice(i, 1);
+        }
+
+        updateHud();
+      }
+
+      // --- Rendering ---
+      function drawAuroraSky(w, horizonY) {
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
+        skyGrad.addColorStop(0, '#030914');
+        skyGrad.addColorStop(0.55, '#0b2042');
+        skyGrad.addColorStop(1, '#143666');
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, w, horizonY + 4);
+
+        stars.forEach(st => {
+          const alpha = 0.45 + 0.55 * Math.sin(animClock * 3 + st.phase);
+          ctx.fillStyle = `rgba(255, 255, 255, ${alpha.toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // Northern Lights (Aurora Borealis) Ribbons
+        ctx.save();
+        for (let band = 0; band < 2; band++) {
+          const baseY = horizonY * (0.28 + band * 0.16);
+          const auroraGrad = ctx.createLinearGradient(0, baseY - 24, 0, baseY + 24);
+          auroraGrad.addColorStop(0, 'rgba(6, 214, 160, 0)');
+          auroraGrad.addColorStop(0.5, band === 0 ? 'rgba(6, 214, 160, 0.22)' : 'rgba(131, 56, 236, 0.18)');
+          auroraGrad.addColorStop(1, 'rgba(6, 214, 160, 0)');
+
+          ctx.fillStyle = auroraGrad;
+          ctx.beginPath();
+          ctx.moveTo(0, baseY + 25);
+          for (let x = 0; x <= w; x += 20) {
+            const wave = Math.sin(x * 0.015 + animClock * 1.1 + band * 2) * 14 +
+                         Math.cos(x * 0.028 - animClock * 0.7) * 7;
+            ctx.lineTo(x, baseY + wave - 16);
+          }
+          for (let x = w; x >= 0; x -= 20) {
+            const wave = Math.sin(x * 0.015 + animClock * 1.1 + band * 2) * 14 +
+                         Math.cos(x * 0.028 - animClock * 0.7) * 7;
+            ctx.lineTo(x, baseY + wave + 20);
+          }
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // Glowing Full Moon
+        const moonX = w * 0.78 + curveAmount * 18;
+        ctx.fillStyle = 'rgba(255, 243, 176, 0.16)';
+        ctx.beginPath();
+        ctx.arc(moonX, horizonY * 0.34, 40, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fff3b0';
+        ctx.beginPath();
+        ctx.arc(moonX, horizonY * 0.34, 22, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      function drawHorizonPineForest(w, horizonY) {
+        // Distant Snow-Capped Ridge
+        ctx.fillStyle = '#0d213d';
+        ctx.beginPath();
+        ctx.moveTo(0, horizonY);
+        for (let hx = 0; hx <= w + 40; hx += 40) {
+          const peak = Math.sin((hx + curveAmount * 50) * 0.025) * 16;
+          ctx.lineTo(hx, horizonY - 12 - peak);
+        }
+        ctx.lineTo(w, horizonY);
+        ctx.closePath();
+        ctx.fill();
+
+        // Dense Horizon Evergreen Tree Line (leaving a narrow gap at the road vanishing point)
+        const roadVanishX = w * 0.5 + curveAmount * 145;
+        for (let tx = -10; tx <= w + 10; tx += 14) {
+          if (Math.abs(tx - roadVanishX) < 24) continue;
+          const th = 16 + ((tx * 17) % 13);
+          const tw = 9;
+          ctx.fillStyle = (tx % 28 === 0) ? '#143628' : '#1b4332';
+          ctx.beginPath();
+          ctx.moveTo(tx - tw, horizonY + 2);
+          ctx.lineTo(tx, horizonY - th);
+          ctx.lineTo(tx + tw, horizonY + 2);
+          ctx.closePath();
+          ctx.fill();
+
+          // Snow cap on tree tip
+          ctx.fillStyle = '#e0f2fe';
+          ctx.beginPath();
+          ctx.moveTo(tx - tw * 0.42, horizonY - th * 0.56);
+          ctx.lineTo(tx, horizonY - th);
+          ctx.lineTo(tx + tw * 0.42, horizonY - th * 0.56);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+
+      function drawDecoratedHouse(p, color) {
+        const hw = 58 * p.scale;
+        const hh = 48 * p.scale;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+
+        // Snowy front yard picket fence
+        ctx.fillStyle = '#f1f5f9';
+        const fenceY = 3 * p.scale;
+        ctx.fillRect(-hw * 0.72, -10 * p.scale + fenceY, hw * 1.44, 2.5 * p.scale);
+        for (let fx = -hw * 0.7; fx <= hw * 0.7; fx += 9 * p.scale) {
+          ctx.fillRect(fx, -14 * p.scale + fenceY, 3 * p.scale, 14 * p.scale);
+        }
+
+        // House wall
+        ctx.fillStyle = color;
+        ctx.fillRect(-hw / 2, -hh, hw, hh);
+
+        // Snowy roof
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(-hw * 0.64, -hh);
+        ctx.lineTo(0, -hh * 1.56);
+        ctx.lineTo(hw * 0.64, -hh);
+        ctx.closePath();
+        ctx.fill();
+
+        // Roofline string lights
+        const lightColors = ['#ff595e', '#ffca3a', '#8ac926', '#4cc9f0'];
+        for (let i = 0; i <= 4; i++) {
+          const lx = -hw * 0.5 + (hw * i) / 4;
+          ctx.fillStyle = lightColors[(i + Math.floor(animClock * 4)) % lightColors.length];
+          ctx.beginPath();
+          ctx.arc(lx, -hh + 2 * p.scale, 2.2 * p.scale, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Warm glowing windows
+        ctx.fillStyle = '#ffd166';
+        ctx.fillRect(-hw * 0.34, -hh * 0.68, hw * 0.24, hh * 0.28);
+        ctx.fillRect(hw * 0.1, -hh * 0.68, hw * 0.24, hh * 0.28);
+
+        // Door & Mini Wreath
+        ctx.fillStyle = '#5c3a21';
+        ctx.fillRect(-hw * 0.1, -hh * 0.34, hw * 0.2, hh * 0.34);
+        ctx.strokeStyle = '#2d6a4f';
+        ctx.lineWidth = Math.max(1.5, 2.5 * p.scale);
+        ctx.beginPath();
+        ctx.arc(0, -hh * 0.2, 3.5 * p.scale, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      function drawForestPine(p) {
+        const th = 72 * p.scale;
+        const tw = 40 * p.scale;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+
+        ctx.fillStyle = '#4a3525';
+        ctx.fillRect(-4 * p.scale, -12 * p.scale, 8 * p.scale, 12 * p.scale);
+
+        [
+          { yBot: -10 * p.scale, yTop: -th * 0.52, w: tw * 0.58, c: '#143628' },
+          { yBot: -th * 0.36, yTop: -th * 0.78, w: tw * 0.46, c: '#1b4332' },
+          { yBot: -th * 0.62, yTop: -th, w: tw * 0.34, c: '#2d6a4f' }
+        ].forEach(tier => {
+          ctx.fillStyle = tier.c;
+          ctx.beginPath();
+          ctx.moveTo(-tier.w, tier.yBot);
+          ctx.lineTo(0, tier.yTop);
+          ctx.lineTo(tier.w, tier.yBot);
+          ctx.closePath();
+          ctx.fill();
+
+          // Snow cap on each tier
+          ctx.fillStyle = '#e0f2fe';
+          ctx.beginPath();
+          ctx.moveTo(-tier.w * 0.45, tier.yBot + (tier.yTop - tier.yBot) * 0.55);
+          ctx.lineTo(0, tier.yTop);
+          ctx.lineTo(tier.w * 0.45, tier.yBot + (tier.yTop - tier.yBot) * 0.55);
+          ctx.closePath();
+          ctx.fill();
+        });
+
+        ctx.restore();
+      }
+
+      function drawRoadsidePineTree(p) {
+        const th = 60 * p.scale;
+        const tw = 35 * p.scale;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+
+        ctx.fillStyle = '#5c3a21';
+        ctx.fillRect(-3.5 * p.scale, -10 * p.scale, 7 * p.scale, 10 * p.scale);
+
+        [
+          { yBot: -8 * p.scale, yTop: -th * 0.52, w: tw * 0.55, c: '#1b4332' },
+          { yBot: -th * 0.34, yTop: -th * 0.78, w: tw * 0.44, c: '#2d6a4f' },
+          { yBot: -th * 0.60, yTop: -th, w: tw * 0.32, c: '#40916c' }
+        ].forEach(tier => {
+          ctx.fillStyle = tier.c;
+          ctx.beginPath();
+          ctx.moveTo(-tier.w, tier.yBot);
+          ctx.lineTo(0, tier.yTop);
+          ctx.lineTo(tier.w, tier.yBot);
+          ctx.closePath();
+          ctx.fill();
+        });
+
+        ctx.fillStyle = '#ffd166';
+        ctx.beginPath();
+        ctx.arc(0, -th - 2 * p.scale, 3.8 * p.scale, 0, Math.PI * 2);
+        ctx.fill();
+
+        const colors = ['#ef476f', '#ffd166', '#4cc9f0'];
+        [[-tw * 0.22, -th * 0.25], [tw * 0.2, -th * 0.38], [-tw * 0.14, -th * 0.58], [tw * 0.12, -th * 0.7]].forEach(([ox, oy], idx) => {
+          ctx.fillStyle = colors[(idx + Math.floor(animClock * 3)) % colors.length];
+          ctx.beginPath();
+          ctx.arc(ox, oy, 2.3 * p.scale, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        ctx.restore();
+      }
+
+      function drawCandyCaneLampPost(p) {
+        const lh = 56 * p.scale;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(-2.5 * p.scale, -lh, 5 * p.scale, lh);
+        ctx.fillStyle = '#e63946';
+        for (let sy = -lh + 6 * p.scale; sy < -4 * p.scale; sy += 12 * p.scale) {
+          ctx.fillRect(-2.5 * p.scale, sy, 5 * p.scale, 5 * p.scale);
+        }
+
+        ctx.strokeStyle = '#2d6a4f';
+        ctx.lineWidth = Math.max(2, 3 * p.scale);
+        ctx.beginPath();
+        ctx.arc(0, -lh * 0.62, 5 * p.scale, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(255, 209, 102, 0.26)';
+        ctx.beginPath();
+        ctx.arc(0, -lh - 4 * p.scale, 16 * p.scale, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffd166';
+        ctx.beginPath();
+        ctx.roundRect(-4.5 * p.scale, -lh - 9 * p.scale, 9 * p.scale, 10 * p.scale, 2 * p.scale);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      function drawFallenChristmasTree(scale, showHint) {
+        const len = 46 * scale;
+        const h = 26 * scale;
+
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.26)';
+        ctx.beginPath();
+        ctx.ellipse(0, 2 * scale, len * 1.05, 7 * scale, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#6d4c41';
+        ctx.beginPath();
+        ctx.roundRect(-len - 8 * scale, -h * 0.62, 12 * scale, h * 0.45, 2 * scale);
+        ctx.fill();
+        ctx.fillStyle = '#d7ccc8';
+        ctx.beginPath();
+        ctx.ellipse(-len - 8 * scale, -h * 0.4, 3 * scale, h * 0.22, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        const tiers = [
+          { xStart: -len, xTip: -len * 0.12, spread: h * 0.98, color: '#1b4332' },
+          { xStart: -len * 0.55, xTip: len * 0.42, spread: h * 0.84, color: '#2d6a4f' },
+          { xStart: -len * 0.1, xTip: len * 1.02, spread: h * 0.66, color: '#40916c' }
+        ];
+
+        for (const t of tiers) {
+          ctx.fillStyle = t.color;
+          ctx.beginPath();
+          ctx.moveTo(t.xStart, -t.spread);
+          ctx.lineTo(t.xTip, -t.spread * 0.38);
+          ctx.lineTo(t.xStart, 2 * scale);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = Math.max(1.5, 2.5 * scale);
+          ctx.beginPath();
+          ctx.moveTo(t.xStart + 2 * scale, -t.spread + 2 * scale);
+          ctx.lineTo(t.xTip - 2 * scale, -t.spread * 0.38);
+          ctx.stroke();
+        }
+
+        ctx.fillStyle = '#ffd166';
+        ctx.beginPath();
+        ctx.arc(len * 1.02, -h * 0.25, 4.5 * scale, 0, Math.PI * 2);
+        ctx.fill();
+
+        const ornaments = [
+          { x: -len * 0.65, y: -h * 0.48, c: '#ef476f' },
+          { x: -len * 0.28, y: -h * 0.28, c: '#ffd166' },
+          { x: len * 0.12, y: -h * 0.42, c: '#4cc9f0' },
+          { x: len * 0.52, y: -h * 0.24, c: '#ef476f' }
+        ];
+        for (const orn of ornaments) {
+          ctx.fillStyle = orn.c;
+          ctx.beginPath();
+          ctx.arc(orn.x, orn.y, 3.3 * scale, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        if (showHint) {
+          ctx.fillStyle = '#ffd166';
+          ctx.strokeStyle = 'rgba(0, 0, 0, 0.82)';
+          ctx.lineWidth = Math.max(2, 3 * scale);
+          ctx.font = `bold ${Math.max(9, Math.round(12 * scale))}px sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.strokeText('▲ JUMP', 0, -h - 5 * scale);
+          ctx.fillText('▲ JUMP', 0, -h - 5 * scale);
+        }
+      }
+
+      function drawGarlandAndWreathArch(scale, showHint) {
+        const aw = 46 * scale;
+        const ah = 70 * scale;
+
+        [-aw, aw].forEach(px => {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(px - 3.5 * scale, -ah, 7 * scale, ah);
+          ctx.fillStyle = '#e63946';
+          for (let sy = -ah + 6 * scale; sy < -4 * scale; sy += 14 * scale) {
+            ctx.fillRect(px - 3.5 * scale, sy, 7 * scale, 6 * scale);
+          }
+          ctx.fillStyle = '#ffd166';
+          ctx.beginPath();
+          ctx.arc(px, -ah - 2 * scale, 5 * scale, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = '#1b4332';
+        ctx.lineWidth = Math.max(6, 13 * scale);
+        ctx.beginPath();
+        ctx.moveTo(-aw, -ah + 2 * scale);
+        ctx.quadraticCurveTo(0, -ah + 16 * scale, aw, -ah + 2 * scale);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#2d6a4f';
+        ctx.lineWidth = Math.max(4, 8 * scale);
+        ctx.beginPath();
+        ctx.moveTo(-aw, -ah + 2 * scale);
+        ctx.quadraticCurveTo(0, -ah + 16 * scale, aw, -ah + 2 * scale);
+        ctx.stroke();
+
+        const bulbColors = ['#ff595e', '#ffca3a', '#8ac926', '#1982c4'];
+        for (let i = 0; i <= 6; i++) {
+          const t = i / 6;
+          const bx = -aw + 2 * aw * t;
+          const by = -ah + 2 * scale + 4 * t * (1 - t) * (14 * scale);
+          ctx.fillStyle = bulbColors[(i + Math.floor(animClock * 4)) % bulbColors.length];
+          ctx.beginPath();
+          ctx.arc(bx, by + 3 * scale, 3 * scale, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        const wy = -ah + 17 * scale;
+        const wr = 13 * scale;
+
+        ctx.strokeStyle = '#1b4332';
+        ctx.lineWidth = Math.max(4, 7 * scale);
+        ctx.beginPath();
+        ctx.arc(0, wy, wr, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#40916c';
+        ctx.lineWidth = Math.max(2, 4 * scale);
+        ctx.beginPath();
+        ctx.arc(0, wy, wr, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = '#ef476f';
+        [[-wr * 0.7, -wr * 0.5], [wr * 0.75, -wr * 0.4], [-wr * 0.6, wr * 0.65], [wr * 0.65, wr * 0.6]].forEach(([ox, oy]) => {
+          ctx.beginPath();
+          ctx.arc(ox, wy + oy, 2.3 * scale, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        ctx.fillStyle = '#e63946';
+        ctx.beginPath();
+        ctx.moveTo(0, wy - wr);
+        ctx.lineTo(-7 * scale, wy - wr - 5 * scale);
+        ctx.lineTo(-5 * scale, wy - wr + 3 * scale);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(0, wy - wr);
+        ctx.lineTo(7 * scale, wy - wr - 5 * scale);
+        ctx.lineTo(5 * scale, wy - wr + 3 * scale);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#ffd166';
+        ctx.beginPath();
+        ctx.arc(0, wy - wr, 2.5 * scale, 0, Math.PI * 2);
+        ctx.fill();
+
+        [-aw * 0.56, aw * 0.56].forEach(sx => {
+          const sy = -ah + 10 * scale;
+          const sr = 7.5 * scale;
+          ctx.strokeStyle = '#2d6a4f';
+          ctx.lineWidth = Math.max(2.5, 4.5 * scale);
+          ctx.beginPath();
+          ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.fillStyle = '#ef476f';
+          ctx.beginPath();
+          ctx.arc(sx, sy - sr, 2.5 * scale, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        if (showHint) {
+          ctx.fillStyle = '#ffd166';
+          ctx.strokeStyle = 'rgba(0, 0, 0, 0.82)';
+          ctx.lineWidth = Math.max(2, 3 * scale);
+          ctx.font = `bold ${Math.max(9, Math.round(12 * scale))}px sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.strokeText('▼ DUCK', 0, -ah - 8 * scale);
+          ctx.fillText('▼ DUCK', 0, -ah - 8 * scale);
+        }
+      }
+
+      function draw() {
+        const w = canvas.width;
+        const h = canvas.height;
+        const horizonY = h * 0.33;
+
+        ctx.save();
+        if (shakeTimer > 0) {
+          ctx.translate((Math.random() - 0.5) * 10, (Math.random() - 0.5) * 10);
+        }
+
+        drawAuroraSky(w, horizonY);
+        drawHorizonPineForest(w, horizonY);
+
+        // Soft Winter Snow Ground Base (with subtle blue depth gradient so side yards look sculpted)
+        const groundGrad = ctx.createLinearGradient(0, horizonY, 0, h);
+        groundGrad.addColorStop(0, '#bae6fd');
+        groundGrad.addColorStop(0.35, '#e0f2fe');
+        groundGrad.addColorStop(1, '#f8fafc');
+        ctx.fillStyle = groundGrad;
+        ctx.fillRect(0, horizonY, w, h - horizonY);
+
+        // Draw Winding Snow-Covered 3-Lane Road
+        const slices = 46;
+        for (let i = slices - 1; i >= 0; i--) {
+          const z1 = (i + 1) / slices;
+          const z0 = i / slices;
+          const p1 = projectRoad(z1, 0);
+          const p0 = projectRoad(z0, 0);
+
+          const stripeAlt = Math.floor((z0 + roadScroll * 0.65) * 14) % 2 === 0;
+
+          // Fluffy Snowbank Curbs along both sides of the road
+          ctx.fillStyle = stripeAlt ? '#ffffff' : '#e2e8f0';
+          ctx.beginPath();
+          ctx.moveTo(p1.x - p1.halfRoadW * 1.18, p1.y);
+          ctx.lineTo(p1.x + p1.halfRoadW * 1.18, p1.y);
+          ctx.lineTo(p0.x + p0.halfRoadW * 1.18, p0.y + 1);
+          ctx.lineTo(p0.x - p0.halfRoadW * 1.18, p0.y + 1);
+          ctx.closePath();
+          ctx.fill();
+
+          // Packed Snow Road Surface (icy powder blue-white)
+          ctx.fillStyle = stripeAlt ? '#cbe4f9' : '#b8d8f3';
+          ctx.beginPath();
+          ctx.moveTo(p1.x - p1.halfRoadW, p1.y);
+          ctx.lineTo(p1.x + p1.halfRoadW, p1.y);
+          ctx.lineTo(p0.x + p0.halfRoadW, p0.y + 1);
+          ctx.lineTo(p0.x - p0.halfRoadW, p0.y + 1);
+          ctx.closePath();
+          ctx.fill();
+
+          // Worn Sleigh-Runner Tracks in each of the 3 lanes
+          ctx.strokeStyle = 'rgba(71, 118, 168, 0.28)';
+          ctx.lineWidth = Math.max(1, 2.2 * p0.scale);
+          [-0.64, 0, 0.64].forEach(laneCenter => {
+            [-0.08, 0.08].forEach(runnerOffset => {
+              const off = laneCenter + runnerOffset;
+              ctx.beginPath();
+              ctx.moveTo(p1.x + p1.halfRoadW * off, p1.y);
+              ctx.lineTo(p0.x + p0.halfRoadW * off, p0.y);
+              ctx.stroke();
+            });
+          });
+
+          // Subtle Snowy Lane Dividers
+          if (stripeAlt) {
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+            ctx.lineWidth = Math.max(1.2, 2.8 * p0.scale);
+            [-0.33, 0.33].forEach(div => {
+              ctx.beginPath();
+              ctx.moveTo(p1.x + p1.halfRoadW * div, p1.y);
+              ctx.lineTo(p0.x + p0.halfRoadW * div, p0.y);
+              ctx.stroke();
+            });
+          }
+        }
+
+        // Draw Forest, Neighborhood Houses & Entities sorted far-to-near
+        const renderList = [
+          ...roadsideProps.map(rp => ({ ...rp, renderKind: rp.propType })),
+          ...entities.map(en => ({ ...en, renderKind: en.kind }))
+        ].sort((a, b) => b.z - a.z);
+
+        for (const item of renderList) {
+          if (item.z < -0.05 || item.z > 1.0) continue;
+
+          if (item.renderKind === 'forest_pine') {
+            const p = projectRoad(item.z, item.side * (item.laneMult || 2.75));
+            drawForestPine(p);
+          } else if (item.renderKind === 'house') {
+            const p = projectRoad(item.z, item.side * (item.laneMult || 1.96));
+            drawDecoratedHouse(p, item.color);
+          } else if (item.renderKind === 'pine_tree') {
+            const p = projectRoad(item.z, item.side * (item.laneMult || 1.65));
+            drawRoadsidePineTree(p);
+          } else if (item.renderKind === 'lamp_post') {
+            const p = projectRoad(item.z, item.side * (item.laneMult || 1.3));
+            drawCandyCaneLampPost(p);
+          } else if (item.renderKind === 'checkpoint') {
+            const p = projectRoad(item.z, item.lane);
+            const houseSide = item.lane < 0 ? -1.88 : 1.88;
+            const hpProj = projectRoad(item.z, houseSide);
+
+            const hw = 64 * hpProj.scale;
+            const hh = 56 * hpProj.scale;
+            ctx.save();
+            ctx.translate(hpProj.x, hpProj.y);
+            ctx.fillStyle = '#e63946';
+            ctx.fillRect(-hw / 2, -hh, hw, hh);
+            ctx.fillStyle = '#6d4c41';
+            ctx.fillRect(hw * 0.14, -hh * 1.52, hw * 0.22, hh * 0.45);
+            ctx.fillStyle = '#fff3b0';
+            ctx.beginPath();
+            ctx.moveTo(-hw * 0.65, -hh);
+            ctx.lineTo(0, -hh * 1.58);
+            ctx.lineTo(hw * 0.65, -hh);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = 'rgba(255, 209, 102, 0.65)';
+            ctx.beginPath();
+            ctx.arc(hw * 0.25, -hh * 1.62, 15 * hpProj.scale, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+
+            if (!item.resolved) {
+              ctx.save();
+              ctx.translate(p.x, p.y);
+              ctx.fillStyle = 'rgba(6, 214, 160, 0.36)';
+              ctx.strokeStyle = '#ff9f1c';
+              ctx.lineWidth = Math.max(2.5, 4.5 * p.scale);
+              ctx.beginPath();
+              ctx.ellipse(0, 0, 38 * p.scale, 16 * p.scale, 0, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.stroke();
+
+              ctx.font = `bold ${Math.max(10, Math.round(18 * p.scale))}px sans-serif`;
+              ctx.textAlign = 'center';
+              ctx.fillText('🎁', 0, -6 * p.scale);
+              ctx.restore();
+            }
+          } else if (item.renderKind === 'obstacle') {
+            const p = projectRoad(item.z, item.lane);
+            ctx.save();
+            ctx.translate(p.x, p.y);
+
+            if (item.type === 'fallen_tree') {
+              drawFallenChristmasTree(p.scale, item.showHint);
+            } else if (item.type === 'garland_arch') {
+              drawGarlandAndWreathArch(p.scale, item.showHint);
+            } else {
+              // Snowman with dark outline so he stands out crisply against the snow road
+              const rBot = 22 * p.scale;
+              const rMid = 16 * p.scale;
+              const rTop = 12 * p.scale;
+              ctx.fillStyle = '#ffffff';
+              ctx.strokeStyle = '#64748b';
+              ctx.lineWidth = Math.max(1.5, 2.2 * p.scale);
+              ctx.beginPath();
+              ctx.arc(0, -rBot * 0.8, rBot, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.stroke();
+              ctx.beginPath();
+              ctx.arc(0, -rBot * 1.7 - rMid * 0.5, rMid, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.stroke();
+              ctx.beginPath();
+              ctx.arc(0, -rBot * 2.3 - rMid - rTop * 0.5, rTop, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.stroke();
+
+              ctx.fillStyle = '#ef476f';
+              ctx.fillRect(-rMid, -rBot * 2.1, rMid * 2, 5 * p.scale);
+              const hatBaseY = -rBot * 2.3 - rMid - rTop * 1.3;
+              ctx.fillStyle = '#1d3557';
+              ctx.fillRect(-rTop * 1.1, hatBaseY, rTop * 2.2, 3 * p.scale);
+              ctx.fillRect(-rTop * 0.7, hatBaseY - rTop * 0.95, rTop * 1.4, rTop * 0.95);
+              ctx.fillStyle = '#e63946';
+              ctx.fillRect(-rTop * 0.7, hatBaseY - 2.5 * p.scale, rTop * 1.4, 2.5 * p.scale);
+            }
+
+            ctx.restore();
+          }
+        }
+
+        // Magic gold runner sparkles
+        sleighSparkles.forEach(sp => {
+          ctx.globalAlpha = Math.max(0, sp.life / sp.maxLife);
+          ctx.fillStyle = sp.color;
+          ctx.beginPath();
+          ctx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        ctx.globalAlpha = 1;
+
+        // Third-Person Behind-the-Sleigh & Rudolph
+        drawThirdPersonSleigh();
+
+        // Flying gifts arcing into chimneys
+        thrownGifts.forEach(g => {
+          const gx = g.x + (g.tx - g.x) * g.t;
+          const gy = g.y + (g.ty - g.y) * g.t - Math.sin(g.t * Math.PI) * 95;
+          ctx.font = '24px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('🎁', gx, gy);
+        });
+
+        // Snowfall
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+        snowflakes.forEach(s => {
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // Floating Score Popups
+        popups.forEach(p => {
+          ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+          ctx.font = 'bold 17px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+          ctx.lineWidth = 4;
+          ctx.strokeText(p.text, p.x, p.y);
+          ctx.fillStyle = p.color;
+          ctx.fillText(p.text, p.x, p.y);
+        });
+        ctx.globalAlpha = 1;
+
+        ctx.restore();
+      }
+
+      function drawThirdPersonSleigh() {
+        const sleighProj = projectRoad(0.05, visualLane);
+        const deerProj = projectRoad(0.14, visualLane * 0.94);
+
+        const jumpArc = jumpTimer > 0 ? Math.sin((jumpTimer / 0.68) * Math.PI) * 58 : 0;
+        const duckScaleY = duckTimer > 0 ? 0.58 : 1.0;
+        const tilt = (targetLane - visualLane) * 0.24;
+
+        if (invulnTimer > 0 && Math.floor(invulnTimer * 16) % 2 === 0) {
+          ctx.globalAlpha = 0.45;
+        }
+
+        // 1. Rudolph Galloping Ahead of the Sleigh
+        const deerBounce = Math.abs(Math.sin(gallopPhase)) * 7 + jumpArc * 0.85;
+        ctx.save();
+        ctx.translate(deerProj.x, deerProj.y - deerBounce);
+        ctx.scale(1, duckScaleY);
+        ctx.rotate(tilt * 0.7);
+
+        ctx.strokeStyle = '#d97706';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(-12, 8);
+        ctx.lineTo(-18, 34 + deerBounce * 0.4);
+        ctx.moveTo(12, 8);
+        ctx.lineTo(18, 34 + deerBounce * 0.4);
+        ctx.stroke();
+
+        ctx.fillStyle = '#8d5524';
+        ctx.beginPath();
+        ctx.ellipse(0, -14, 15, 20, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(0, -6, 5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#7f4f24';
+        ctx.beginPath();
+        ctx.arc(0, -34, 10, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#ddb892';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(-6, -42); ctx.lineTo(-14, -54); ctx.moveTo(-10, -48); ctx.lineTo(-5, -53);
+        ctx.moveTo(6, -42); ctx.lineTo(14, -54); ctx.moveTo(10, -48); ctx.lineTo(5, -53);
+        ctx.stroke();
+
+        ctx.fillStyle = '#ff1744';
+        ctx.shadowColor = '#ff1744';
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        ctx.arc(0, -38, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.restore();
+
+        // 2. Sleigh Ground Shadow
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.32)';
+        ctx.beginPath();
+        ctx.ellipse(sleighProj.x, sleighProj.y + 4, 44 - jumpArc * 0.25, 13, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 3. Santa's Sleigh (Third-Person Rear View)
+        ctx.save();
+        ctx.translate(sleighProj.x, sleighProj.y - jumpArc);
+        ctx.scale(1, duckScaleY);
+        ctx.rotate(tilt);
+
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(-34, 4); ctx.lineTo(-34, -10);
+        ctx.moveTo(34, 4); ctx.lineTo(34, -10);
+        ctx.stroke();
+
+        ctx.fillStyle = '#d62828';
+        ctx.strokeStyle = '#ffd166';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.roundRect(-38, -42, 76, 36, 10);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#bc6c25';
+        ctx.beginPath();
+        ctx.arc(14, -44, 15, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#c1121f';
+        ctx.beginPath();
+        ctx.arc(-12, -44, 14, Math.PI, 0);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(-26, -46, 28, 5);
+        ctx.beginPath();
+        ctx.arc(-12, -62, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+        ctx.globalAlpha = 1;
+      }
+
+      function loop(ts) {
+        if (!running) return;
+        const dt = Math.min(0.05, (ts - lastTime) / 1000);
+        lastTime = ts;
+        update(dt);
+        if (running) {
+          draw();
+          requestAnimationFrame(loop);
+        }
+      }
+
+      function startGame() {
+        ensureAudio();
+        const cfg = DIFFICULTY[currentDiff];
+        score = 0;
+        giftsDelivered = 0;
+        combo = 0;
+        hp = cfg.hp;
+        speed = cfg.baseSpeed;
+        targetLane = 0;
+        visualLane = 0;
+        jumpTimer = 0;
+        duckTimer = 0;
+        invulnTimer = 0;
+        shakeTimer = 0;
+        jumpHintsShown = 0;
+        duckHintsShown = 0;
+        entities = [];
+        thrownGifts = [];
+        sleighSparkles = [];
+        popups = [];
+        distSinceSpawn = 0.2;
+
+        initBackdrop();
+        seedInitialScenery();
+        updateHud();
+
+        document.getElementById('start-overlay').classList.add('hidden');
+        document.getElementById('gameover-overlay').classList.add('hidden');
+
+        running = true;
+        startMusic();
+        lastTime = performance.now();
+        requestAnimationFrame(loop);
+      }
+
+      function endGame() {
+        running = false;
+        stopMusic();
+        syncDiffButtons();
+
+        const finalScore = Math.floor(score);
+        if (finalScore > bestScore) {
+          bestScore = finalScore;
+          document.getElementById('best-val').textContent = bestScore;
+          saveBestScore(bestScore);
+        }
+
+        // Compute stars reliably from giftsDelivered (10 / 25 / 50 gifts)
+        let starsEarned = 1;
+        if (giftsDelivered >= GIFT_STAR_THRESHOLDS[2]) starsEarned = 3;
+        else if (giftsDelivered >= GIFT_STAR_THRESHOLDS[1]) starsEarned = 2;
+        else if (giftsDelivered >= GIFT_STAR_THRESHOLDS[0]) starsEarned = 1;
+        else starsEarned = 0;
+
+        if (window.ElfProgress && typeof ElfProgress.awardStars === 'function') {
+          const reported = ElfProgress.awardStars(GAME_ID, giftsDelivered, GIFT_STAR_THRESHOLDS);
+          if (typeof reported === 'number' && reported > starsEarned) {
+            starsEarned = reported;
+          }
+        }
+
+        document.getElementById('earned-stars').textContent = '⭐'.repeat(starsEarned) + '☆'.repeat(3 - starsEarned);
+        document.getElementById('final-stats').textContent = `Gifts Delivered: ${giftsDelivered}  •  Final Score: ${finalScore}`;
+        document.getElementById('gameover-overlay').classList.remove('hidden');
+      }
+
+      function syncDiffButtons() {
+        document.querySelectorAll('.diff-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.diff === currentDiff);
+        });
+      }
+
+      document.querySelectorAll('.diff-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          currentDiff = btn.dataset.diff;
+          syncDiffButtons();
+        });
+      });
+
+      document.getElementById('start-btn').addEventListener('click', startGame);
+      document.getElementById('retry-btn').addEventListener('click', startGame);
+
+      initBackdrop();
+      seedInitialScenery();
+      draw();
+    })();
+  </script>
+</body>
+</html>
