@@ -57,7 +57,7 @@
       border: 1px solid rgba(255, 255, 255, 0.25);
       border-radius: 10px;
       padding: 6px 10px;
-      font-size: 0.88rem;
+      font-size: 0.85rem;
       font-weight: 700;
       text-decoration: none;
       cursor: pointer;
@@ -74,7 +74,7 @@
 
     h1 {
       margin: 0;
-      font-size: 1.15rem;
+      font-size: 1.12rem;
       color: var(--gold);
       letter-spacing: 0.4px;
       text-shadow: 0 2px 8px rgba(255, 209, 102, 0.35);
@@ -182,16 +182,17 @@
     .overlay {
       position: absolute;
       inset: 12px;
-      background: rgba(8, 19, 38, 0.94);
+      background: rgba(8, 19, 38, 0.95);
       border: 2px solid var(--gold);
       border-radius: 18px;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: 20px;
+      padding: 16px 18px;
       text-align: center;
       z-index: 15;
+      overflow-y: auto;
     }
 
     .hidden {
@@ -199,17 +200,34 @@
     }
 
     .overlay h2 {
-      margin: 0 0 8px;
-      font-size: 1.65rem;
+      margin: 0 0 6px;
+      font-size: 1.55rem;
       color: var(--gold);
     }
 
     .overlay p {
-      margin: 4px 0 12px;
-      font-size: 0.92rem;
-      line-height: 1.42;
+      margin: 2px 0 10px;
+      font-size: 0.88rem;
+      line-height: 1.38;
       color: #dbe7f3;
+      max-width: 360px;
+    }
+
+    .controls-card {
+      width: 100%;
       max-width: 350px;
+      background: rgba(255, 209, 102, 0.1);
+      border: 1px solid rgba(255, 209, 102, 0.35);
+      border-radius: 12px;
+      padding: 8px 10px;
+      margin-bottom: 10px;
+      font-size: 0.78rem;
+      line-height: 1.4;
+      color: #f8f9fa;
+    }
+
+    .controls-card strong {
+      color: var(--gold);
     }
 
     .legend-grid {
@@ -217,9 +235,9 @@
       grid-template-columns: repeat(2, 1fr);
       gap: 6px;
       width: 100%;
-      max-width: 340px;
-      margin-bottom: 14px;
-      font-size: 0.8rem;
+      max-width: 350px;
+      margin-bottom: 12px;
+      font-size: 0.78rem;
     }
 
     .legend-item {
@@ -232,7 +250,7 @@
     .diff-row {
       display: flex;
       gap: 8px;
-      margin-bottom: 16px;
+      margin-bottom: 14px;
     }
 
     .diff-btn {
@@ -240,7 +258,7 @@
       color: var(--text);
       border: 2px solid rgba(255, 255, 255, 0.22);
       border-radius: 10px;
-      padding: 8px 14px;
+      padding: 7px 14px;
       font-weight: 700;
       cursor: pointer;
     }
@@ -251,13 +269,23 @@
       color: var(--gold);
     }
 
+    .btn-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      width: 100%;
+      max-width: 260px;
+      align-items: center;
+    }
+
     .play-btn {
+      width: 100%;
       background: linear-gradient(135deg, var(--green), #04a77d);
       color: #062119;
       border: none;
       border-radius: 14px;
-      padding: 13px 30px;
-      font-size: 1.12rem;
+      padding: 12px 24px;
+      font-size: 1.08rem;
       font-weight: 800;
       cursor: pointer;
       box-shadow: 0 6px 18px rgba(6, 214, 160, 0.35);
@@ -267,10 +295,29 @@
       transform: scale(0.97);
     }
 
+    .hub-return-btn {
+      width: 100%;
+      display: inline-block;
+      background: rgba(255, 209, 102, 0.16);
+      color: var(--gold);
+      border: 2px solid var(--gold);
+      border-radius: 14px;
+      padding: 10px 20px;
+      font-size: 0.98rem;
+      font-weight: 800;
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .hub-return-btn:active {
+      background: rgba(255, 209, 102, 0.3);
+      transform: scale(0.97);
+    }
+
     .stars-display {
       font-size: 1.9rem;
       letter-spacing: 6px;
-      margin: 6px 0;
+      margin: 4px 0;
     }
 
     .star-goal-note {
@@ -284,18 +331,18 @@
       background: rgba(255, 209, 102, 0.16);
       border: 1px solid var(--gold);
       color: var(--gold);
-      padding: 5px 12px;
+      padding: 4px 12px;
       border-radius: 999px;
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       font-weight: 700;
-      margin-bottom: 10px;
+      margin-bottom: 8px;
     }
   </style>
 </head>
 <body>
 
   <header>
-    <a href="../index.html" class="nav-btn">← Hub</a>
+    <a href="../index.html" class="nav-btn">← Trophy Hub</a>
     <h1>🛷 SLEIGH DELIVERY</h1>
     <div class="audio-group">
       <button id="music-btn" class="nav-btn" aria-label="Toggle Music">🎵</button>
@@ -340,19 +387,27 @@
     <div id="start-overlay" class="overlay">
       <div id="nfc-toast" class="badge-toast hidden">🛷 NFC Sleigh Trophy Unlocked!</div>
       <h2>Midnight Sleigh Run</h2>
-      <p>Follow behind Santa &amp; Rudolph down a snowy village lane! Deliver <strong>10 / 25 / 50 gifts</strong> to earn all 3 stars.</p>
+      <p>Guide Santa &amp; Rudolph down the snowy village lane! Deliver <strong>10 / 25 / 50 gifts</strong> to earn all 3 stars.</p>
+
+      <div class="controls-card">
+        <strong>How to Steer:</strong> Use the <strong>◀ ▶ ▲ ▼</strong> buttons, <strong>Swipe</strong> in any direction, or <strong>Tap</strong> Left / Right / Top / Bottom of the road (Arrow keys on desktop).
+      </div>
+
       <div class="legend-grid">
         <div class="legend-item">◀ ▶ Switch 3 Lanes</div>
         <div class="legend-item">▲ Leap Fallen Trees</div>
         <div class="legend-item">▼ Duck Garland Wreaths</div>
-        <div class="legend-item">🏠 Hit Gold Zones</div>
+        <div class="legend-item">🏠 Hit Gold Gift Zones</div>
       </div>
+
       <div class="diff-row">
         <button class="diff-btn" data-diff="easy">Easy</button>
         <button class="diff-btn active" data-diff="medium">Medium</button>
         <button class="diff-btn" data-diff="hard">Hard</button>
       </div>
-      <button id="start-btn" class="play-btn">Take the Reins!</button>
+      <div class="btn-stack">
+        <button id="start-btn" class="play-btn">Take the Reins!</button>
+      </div>
     </div>
 
     <!-- Game Over Screen -->
@@ -361,13 +416,16 @@
       <div id="earned-stars" class="stars-display">⭐☆☆</div>
       <p id="final-stats">Gifts Delivered: 0 • Final Score: 0</p>
       <div id="star-goal-note" class="star-goal-note">⭐ 10 Gifts • ⭐⭐ 25 Gifts • ⭐⭐⭐ 50 Gifts</div>
-      <div class="stat-label" style="margin-bottom: 8px;">Select Difficulty &amp; Retry</div>
+      <div class="stat-label" style="margin-bottom: 6px;">Select Difficulty &amp; Retry</div>
       <div class="diff-row">
         <button class="diff-btn" data-diff="easy">Easy</button>
         <button class="diff-btn active" data-diff="medium">Medium</button>
         <button class="diff-btn" data-diff="hard">Hard</button>
       </div>
-      <button id="retry-btn" class="play-btn">Fly Again</button>
+      <div class="btn-stack">
+        <button id="retry-btn" class="play-btn">Fly Again</button>
+        <a href="../index.html" class="hub-return-btn">🏆 Return to Trophy Hub</a>
+      </div>
     </div>
   </div>
 
@@ -377,7 +435,6 @@
       const GAME_ID = 'sleigh-delivery';
       const EXPECTED_TOKEN = 'sleigh';
       const BEST_KEY = 'elf_sleigh_delivery_best';
-      // Star thresholds based on Gifts Delivered: 10 = 1 star, 25 = 2 stars, 50 = 3 stars
       const GIFT_STAR_THRESHOLDS = [10, 25, 50];
 
       // --- Shared ElfProgress Integration ---
@@ -475,7 +532,6 @@
         C5: 523.25, D5: 587.33
       };
 
-      // Upbeat Chiptune "Here Comes Santa Claus" (16th-note grid)
       const HERE_COMES_SANTA = [
         [N.G4, N.C3], [N.A4, 0], [N.G4, N.G3], [N.E4, 0],
         [N.C4, N.C3], [0, 0], [N.C4, N.G3], [0, 0],
@@ -631,7 +687,6 @@
       let shakeTimer = 0;
       let gallopPhase = 0;
 
-      // World entities (z goes from 1.0 at horizon down to 0.0 at sleigh)
       let entities = [];
       let roadsideProps = [];
       let thrownGifts = [];
@@ -659,13 +714,11 @@
         }));
       }
 
-      // Seed initial forest & neighborhood scenery down the street at start
       function seedInitialScenery() {
         roadsideProps = [];
         const colors = ['#b5179e', '#d62828', '#2a9d8f', '#e76f51', '#3a86ff'];
         for (let z = 0.96; z >= 0.08; z -= 0.09) {
           [-1, 1].forEach(side => {
-            // Inner neighborhood ring (houses, fences, lampposts, decorated pines)
             const innerRoll = Math.random();
             const propType = innerRoll < 0.46 ? 'house' : innerRoll < 0.78 ? 'pine_tree' : 'lamp_post';
             roadsideProps.push({
@@ -676,7 +729,6 @@
               color: colors[Math.floor(Math.random() * colors.length)]
             });
 
-            // Outer evergreen forest layer behind the neighborhood
             roadsideProps.push({
               propType: 'forest_pine',
               side,
@@ -688,7 +740,6 @@
         }
       }
 
-      // Perspective projection helper
       function projectRoad(z, laneOffset = 0) {
         const horizonY = canvas.height * 0.33;
         const bottomY = canvas.height * 0.94;
@@ -868,7 +919,6 @@
 
         score += Math.round(speed * 18 * cfg.mult * dt * 10) / 10;
 
-        // Continuously populate both neighborhood street-front & deep pine forest sides
         const colors = ['#b5179e', '#d62828', '#2a9d8f', '#e76f51', '#3a86ff'];
         [-1, 1].forEach(side => {
           if (!roadsideProps.some(p => p.side === side && p.propType !== 'forest_pine' && p.z > 0.91)) {
@@ -1028,7 +1078,6 @@
           ctx.fill();
         });
 
-        // Northern Lights (Aurora Borealis) Ribbons
         ctx.save();
         for (let band = 0; band < 2; band++) {
           const baseY = horizonY * (0.28 + band * 0.16);
@@ -1055,7 +1104,6 @@
         }
         ctx.restore();
 
-        // Glowing Full Moon
         const moonX = w * 0.78 + curveAmount * 18;
         ctx.fillStyle = 'rgba(255, 243, 176, 0.16)';
         ctx.beginPath();
@@ -1068,7 +1116,6 @@
       }
 
       function drawHorizonPineForest(w, horizonY) {
-        // Distant Snow-Capped Ridge
         ctx.fillStyle = '#0d213d';
         ctx.beginPath();
         ctx.moveTo(0, horizonY);
@@ -1080,7 +1127,6 @@
         ctx.closePath();
         ctx.fill();
 
-        // Dense Horizon Evergreen Tree Line (leaving a narrow gap at the road vanishing point)
         const roadVanishX = w * 0.5 + curveAmount * 145;
         for (let tx = -10; tx <= w + 10; tx += 14) {
           if (Math.abs(tx - roadVanishX) < 24) continue;
@@ -1094,7 +1140,6 @@
           ctx.closePath();
           ctx.fill();
 
-          // Snow cap on tree tip
           ctx.fillStyle = '#e0f2fe';
           ctx.beginPath();
           ctx.moveTo(tx - tw * 0.42, horizonY - th * 0.56);
@@ -1111,7 +1156,6 @@
         ctx.save();
         ctx.translate(p.x, p.y);
 
-        // Snowy front yard picket fence
         ctx.fillStyle = '#f1f5f9';
         const fenceY = 3 * p.scale;
         ctx.fillRect(-hw * 0.72, -10 * p.scale + fenceY, hw * 1.44, 2.5 * p.scale);
@@ -1119,11 +1163,9 @@
           ctx.fillRect(fx, -14 * p.scale + fenceY, 3 * p.scale, 14 * p.scale);
         }
 
-        // House wall
         ctx.fillStyle = color;
         ctx.fillRect(-hw / 2, -hh, hw, hh);
 
-        // Snowy roof
         ctx.fillStyle = '#ffffff';
         ctx.beginPath();
         ctx.moveTo(-hw * 0.64, -hh);
@@ -1132,7 +1174,6 @@
         ctx.closePath();
         ctx.fill();
 
-        // Roofline string lights
         const lightColors = ['#ff595e', '#ffca3a', '#8ac926', '#4cc9f0'];
         for (let i = 0; i <= 4; i++) {
           const lx = -hw * 0.5 + (hw * i) / 4;
@@ -1142,12 +1183,10 @@
           ctx.fill();
         }
 
-        // Warm glowing windows
         ctx.fillStyle = '#ffd166';
         ctx.fillRect(-hw * 0.34, -hh * 0.68, hw * 0.24, hh * 0.28);
         ctx.fillRect(hw * 0.1, -hh * 0.68, hw * 0.24, hh * 0.28);
 
-        // Door & Mini Wreath
         ctx.fillStyle = '#5c3a21';
         ctx.fillRect(-hw * 0.1, -hh * 0.34, hw * 0.2, hh * 0.34);
         ctx.strokeStyle = '#2d6a4f';
@@ -1181,7 +1220,6 @@
           ctx.closePath();
           ctx.fill();
 
-          // Snow cap on each tier
           ctx.fillStyle = '#e0f2fe';
           ctx.beginPath();
           ctx.moveTo(-tier.w * 0.45, tier.yBot + (tier.yTop - tier.yBot) * 0.55);
@@ -1456,7 +1494,6 @@
         drawAuroraSky(w, horizonY);
         drawHorizonPineForest(w, horizonY);
 
-        // Soft Winter Snow Ground Base (with subtle blue depth gradient so side yards look sculpted)
         const groundGrad = ctx.createLinearGradient(0, horizonY, 0, h);
         groundGrad.addColorStop(0, '#bae6fd');
         groundGrad.addColorStop(0.35, '#e0f2fe');
@@ -1464,7 +1501,6 @@
         ctx.fillStyle = groundGrad;
         ctx.fillRect(0, horizonY, w, h - horizonY);
 
-        // Draw Winding Snow-Covered 3-Lane Road
         const slices = 46;
         for (let i = slices - 1; i >= 0; i--) {
           const z1 = (i + 1) / slices;
@@ -1474,7 +1510,6 @@
 
           const stripeAlt = Math.floor((z0 + roadScroll * 0.65) * 14) % 2 === 0;
 
-          // Fluffy Snowbank Curbs along both sides of the road
           ctx.fillStyle = stripeAlt ? '#ffffff' : '#e2e8f0';
           ctx.beginPath();
           ctx.moveTo(p1.x - p1.halfRoadW * 1.18, p1.y);
@@ -1484,7 +1519,6 @@
           ctx.closePath();
           ctx.fill();
 
-          // Packed Snow Road Surface (icy powder blue-white)
           ctx.fillStyle = stripeAlt ? '#cbe4f9' : '#b8d8f3';
           ctx.beginPath();
           ctx.moveTo(p1.x - p1.halfRoadW, p1.y);
@@ -1494,7 +1528,6 @@
           ctx.closePath();
           ctx.fill();
 
-          // Worn Sleigh-Runner Tracks in each of the 3 lanes
           ctx.strokeStyle = 'rgba(71, 118, 168, 0.28)';
           ctx.lineWidth = Math.max(1, 2.2 * p0.scale);
           [-0.64, 0, 0.64].forEach(laneCenter => {
@@ -1507,7 +1540,6 @@
             });
           });
 
-          // Subtle Snowy Lane Dividers
           if (stripeAlt) {
             ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
             ctx.lineWidth = Math.max(1.2, 2.8 * p0.scale);
@@ -1520,7 +1552,6 @@
           }
         }
 
-        // Draw Forest, Neighborhood Houses & Entities sorted far-to-near
         const renderList = [
           ...roadsideProps.map(rp => ({ ...rp, renderKind: rp.propType })),
           ...entities.map(en => ({ ...en, renderKind: en.kind }))
@@ -1593,7 +1624,6 @@
             } else if (item.type === 'garland_arch') {
               drawGarlandAndWreathArch(p.scale, item.showHint);
             } else {
-              // Snowman with dark outline so he stands out crisply against the snow road
               const rBot = 22 * p.scale;
               const rMid = 16 * p.scale;
               const rTop = 12 * p.scale;
@@ -1627,7 +1657,6 @@
           }
         }
 
-        // Magic gold runner sparkles
         sleighSparkles.forEach(sp => {
           ctx.globalAlpha = Math.max(0, sp.life / sp.maxLife);
           ctx.fillStyle = sp.color;
@@ -1637,10 +1666,8 @@
         });
         ctx.globalAlpha = 1;
 
-        // Third-Person Behind-the-Sleigh & Rudolph
         drawThirdPersonSleigh();
 
-        // Flying gifts arcing into chimneys
         thrownGifts.forEach(g => {
           const gx = g.x + (g.tx - g.x) * g.t;
           const gy = g.y + (g.ty - g.y) * g.t - Math.sin(g.t * Math.PI) * 95;
@@ -1649,7 +1676,6 @@
           ctx.fillText('🎁', gx, gy);
         });
 
-        // Snowfall
         ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
         snowflakes.forEach(s => {
           ctx.beginPath();
@@ -1657,7 +1683,6 @@
           ctx.fill();
         });
 
-        // Floating Score Popups
         popups.forEach(p => {
           ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
           ctx.font = 'bold 17px sans-serif';
@@ -1685,7 +1710,6 @@
           ctx.globalAlpha = 0.45;
         }
 
-        // 1. Rudolph Galloping Ahead of the Sleigh
         const deerBounce = Math.abs(Math.sin(gallopPhase)) * 7 + jumpArc * 0.85;
         ctx.save();
         ctx.translate(deerProj.x, deerProj.y - deerBounce);
@@ -1732,13 +1756,11 @@
         ctx.shadowBlur = 0;
         ctx.restore();
 
-        // 2. Sleigh Ground Shadow
         ctx.fillStyle = 'rgba(15, 23, 42, 0.32)';
         ctx.beginPath();
         ctx.ellipse(sleighProj.x, sleighProj.y + 4, 44 - jumpArc * 0.25, 13, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        // 3. Santa's Sleigh (Third-Person Rear View)
         ctx.save();
         ctx.translate(sleighProj.x, sleighProj.y - jumpArc);
         ctx.scale(1, duckScaleY);
@@ -1836,12 +1858,10 @@
           saveBestScore(bestScore);
         }
 
-        // Compute stars reliably from giftsDelivered (10 / 25 / 50 gifts)
-        let starsEarned = 1;
+        let starsEarned = 0;
         if (giftsDelivered >= GIFT_STAR_THRESHOLDS[2]) starsEarned = 3;
         else if (giftsDelivered >= GIFT_STAR_THRESHOLDS[1]) starsEarned = 2;
         else if (giftsDelivered >= GIFT_STAR_THRESHOLDS[0]) starsEarned = 1;
-        else starsEarned = 0;
 
         if (window.ElfProgress && typeof ElfProgress.awardStars === 'function') {
           const reported = ElfProgress.awardStars(GAME_ID, giftsDelivered, GIFT_STAR_THRESHOLDS);
